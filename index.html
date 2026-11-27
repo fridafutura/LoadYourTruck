@@ -31,7 +31,6 @@
       </nav>
     </header>
 
-    <button type="button" class="mode-chip" title="Fahrstil"></button>
     <div class="views" role="group" aria-label="Blickwinkel">
       <button type="button" data-view="rampe" aria-pressed="true">Rampe</button>
       <button type="button" data-view="oben" aria-pressed="false">Oben</button>
@@ -40,7 +39,7 @@
 
     <div class="drive-hud" aria-live="polite" hidden>
       <div class="phase"></div>
-      <div class="force"><span class="pname"></span><span class="arrow">↑</span><span class="g"></span></div>
+      <div class="force"><span class="speed"></span></div>
     </div>
 
     <div class="toast" role="status" aria-live="polite"></div>
@@ -53,13 +52,8 @@
           <span class="value"><b class="kg">0</b> / 9.000 kg</span>
           <span class="bar"><i></i></span>
         </div>
-        <div class="stat cog">
-          <span class="label">Schwerpunkt</span>
-          <span class="cogbar" title="Links Stirnwand, rechts Tür"><span class="zone"></span><i></i></span>
-          <span class="ends"><span>vorn</span><span>Tür</span></span>
-        </div>
         <div class="stat places">
-          <span class="label">Stellplätze</span>
+          <span class="label">Paletten</span>
           <span class="value"><b class="n">0</b> / 18</span>
         </div>
       </div>
@@ -81,19 +75,16 @@
 
     <dialog class="sheet help">
       <h2>🎅 Ho ho ho, Wichtel!</h2>
-      <p>Du bist Wichtel in der Weihnachtswerkstatt. Heiligabend naht, und der Weihnachtsmann fährt dieses Jahr Truck – aber beim Beladen braucht er dich. Pack ein, was mitmuss, dann fährt er los. Mal sehen, ob alles heil am Nordpol ankommt.</p>
+      <p>Heiligabend naht, und der Weihnachtsmann fährt dieses Jahr Truck. Pack ihm den LKW voll – dann fährt er los. Mal sehen, ob alles heil im Dorf ankommt!</p>
       <ul>
-        <li><b>Ware ziehen:</b> aus der Leiste nach oben in den Laderaum. <b>Antippen</b> stellt sie auf den nächsten freien Platz.</li>
-        <li><b>Stapeln:</b> auf eine andere Palette ziehen. Nicht alles verträgt Last obendrauf.</li>
-        <li><b>Palette antippen:</b> drehen, Antirutschmatte, Spanngurte – oder raus damit.</li>
-        <li><b>Losfahren:</b> Anfahren, zwei Kurven, ein Rentier auf der Fahrbahn. Danach siehst du, was passiert ist.</li>
+        <li>🎁 <b>Ziehen</b> – Ware aus der Leiste in den LKW. Antippen geht auch.</li>
+        <li>📦 <b>Stapeln</b> – einfach auf eine Palette ziehen. Aber Kugeln mögen nichts obendrauf!</li>
+        <li>👆 <b>Palette antippen</b> – drehen, Matte drunter, festzurren oder raus damit.</li>
+        <li>🚚 <b>Fertig?</b> – dann gibt der Weihnachtsmann Gas.</li>
       </ul>
-      <h3>Fahrstil</h3>
-      <div class="modes" role="group" aria-label="Fahrstil"></div>
-      <h3>Für Nerds</h3>
-      <p>Paletten rutschen, wenn die Fahrkraft größer ist als die Reibung. Holz auf Siebdruckboden hat etwa <b>μ 0,35</b>, eine Antirutschmatte <b>μ 0,6</b>. Gurte drücken die Palette zusätzlich an den Boden. Am besten hält, was lückenlos an Stirnwand und Nachbarn steht. Die Tür zählt nicht als Sicherung.</p>
-      <p class="fine">Vereinfachtes Modell zum Ausprobieren, kein Ersatz für eine Ladungssicherungsberechnung. Gewichte, Reibwerte und Schwerpunktbereich sind Näherungen. Musik: „Jingle Bells“ (1857, gemeinfrei), im Browser erzeugt.</p>
-      <form method="dialog"><button class="primary">Los geht’s</button></form>
+      <p>Psst, ein Wichtel-Tipp: Lücken sind gefährlich. Und Matten wirken Wunder.</p>
+      <p class="fine">Musik: „Jingle Bells“ (1857, gemeinfrei), im Browser gespielt.</p>
+      <form method="dialog"><button class="primary">Los geht’s!</button></form>
     </dialog>
 
     <dialog class="sheet report">

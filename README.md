@@ -8,12 +8,11 @@ Ein Spielzeug fürs Telefon: keine Punkte, keine Level, kein Zeitdruck. Die Fahr
 
 - **Laden:** Ware aus der Leiste nach oben in den Laderaum ziehen (oder antippen: nächster freier Platz).
   Paletten rasten an Wänden und Nachbarn ein. Auf eine andere Palette ziehen stapelt sie.
-- **Palette antippen:** drehen, Antirutschmatte (auf Wunsch gleich für alle), Spanngurte, entfernen.
-- **Losfahren:** Anfahren, Links- und Rechtskurve, ein Rentier auf der Fahrbahn (Vollbremsung).
-- **Fahrstil:** *Gemütlich* (Standard: 0,25 g / 0,3 g / 0,5 g) oder *Nach Norm* (Prüfwerte der EN 12195-1:
-  0,5 g / 0,5 g / 0,8 g).
-- **Abfahrtsbericht:** gescheppert, umgekippt, verrutscht, gegen die Tür gedrückt, überstapelt, überladen,
-  Schwerpunkt. Danach: Foto teilen oder zurück an die Rampe und verbessern.
+- **Palette antippen:** drehen, Matte drunter (auf Wunsch gleich für alle), festzurren, raus.
+- **Losfahren:** Der Weihnachtsmann steigt ein und fährt los – die Kamera folgt dem LKW über eine verschneite
+  Landstraße, durch zwei Kurven am Tannenwald bis ins Dorf, wo ein Rentier über die Straße läuft.
+- **Bericht:** wie viele Paletten heil angekommen sind, was gescheppert hat, umgekippt oder gerutscht ist.
+  Danach: Foto teilen oder zurück an die Rampe und besser laden.
 - **Musik:** „Jingle Bells“ (1857, gemeinfrei) als Glocken und Spieluhr, dazu Geräusche – alles live per
   WebAudio erzeugt, ohne Audiodateien. Abschaltbar mit ♪.
 
@@ -41,8 +40,8 @@ Ausgabeverzeichnis = Projektwurzel. `.vercelignore` lässt die Tests weg.
 
 ## Vereinfachungen (bewusst)
 
-Alle Werte sind Näherungen, kein Ersatz für eine Ladungssicherungsberechnung:
-Reibbeiwerte μ 0,35 (Palette auf Siebdruckboden) und 0,6 (Matte), Gurte als pauschale Anpresskraft
+Alle Werte sind Näherungen, kein Ersatz für eine Ladungssicherungsberechnung. Intern:
+Fahrt mit 0,25 g Anfahren, 0,3 g Kurve, 0,5 g Bremsen; Reibbeiwerte μ 0,35 (Palette) und 0,6 (Matte), Gurte als pauschale Anpresskraft
 (2 Gurte ≈ 13 kN), Bruch ab einer Aufprallgeschwindigkeit (Kugeln 0,5 m/s, Glühwein 0,8 m/s),
 Schwerpunktbereich pauschal statt fahrzeugspezifischem Lastverteilungsplan.
 Die Physik ist Rapier (starre Körper), Weichkörper gibt es nicht.
@@ -56,7 +55,11 @@ Jeder statische Webserver genügt (z. B. GitHub Pages).
 js/goods.js   Warenkatalog und Symbole
 js/looks.js   3D-Optik je Ware
 js/audio.js   Musik und Geräusche (WebAudio)
-js/scene.js   Laderaum, Weihnachtsmann, Licht, Schnee, Kamera, Paletten
+js/truck.js   LKW: Laderaum, Fahrerhaus, Räder, Türen
+js/santa.js   Weihnachtsmann und Rentier
+js/world.js   Landschaft entlang der Strecke
+js/route.js   Fahrstrecke und Kräfte
+js/scene.js   Szene, Licht, Schnee, Kamera, Paletten
 js/cargo.js   Physik und Palettenverwaltung
 js/drive.js   Probefahrt und Auswertung
 js/main.js    Bedienung, Platzierung, Oberfläche

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GOODS, GOODS_BY_ID, PALLET, iconSVG } from './goods.js';
 import { createScene, viewPose, makeGhost, TRUCK } from './scene.js';
 import { createCargo } from './cargo.js';
-import { createDrive, centerOfGravity, PAYLOAD, fmt, MODES } from './drive.js';
+import { createDrive, PAYLOAD, fmt } from './drive.js';
 import { audio } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
@@ -11,9 +11,9 @@ const canvas = $('#view');
 const STORE = 'lyt-load-v1';
 const DT = 1 / 60;
 
-const { renderer, scene, camera, snow, doors, santa } = createScene(canvas);
-const cargo = await createCargo(scene);
-const drive = createDrive(cargo, doors, {
+const { renderer, scene, camera, snow, truck, santa, world, followSun } = createScene(canvas);
+const cargo = await createCargo(truck.root);
+const drive = createDrive(cargo, truck, {
   onPhase(ph) {
     if (ph.sfx === 'go') audio.sleigh();
     if (ph.sfx === 'brake') audio.brake();
@@ -25,7 +25,6 @@ const drive = createDrive(cargo, doors, {
 // Einstellungen (nur Komfort, darf fehlen)
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* egal */ } };
-let mode = pref('lyt-mode', 'gemuetlich');
 audio.setMusic(pref('lyt-music', '1') === '1');
 const ghost = makeGhost();
 scene.add(ghost);
@@ -293,13 +292,13 @@ selbar.addEventListener('click', (e) => {
     p.body.wakeUp();
     const without = cargo.pallets.filter((q) => !q.matte && cargo.box(q).bottom < 0.3);
     if (p.matte && without.length) {
-      toast('Matte drunter: Reibwert 0,35 → 0,6.', {
+      toast('Matte drunter – jetzt rutscht’s nicht mehr so leicht.', {
         label: `Alle ${without.length} anderen auch`,
         fn: () => { without.forEach((q) => cargo.setMatte(q, true)); select(selected); changed(); say('Schlau, Wichtel! Alles schön rutschfest.'); },
       });
-    } else if (p.matte) toast('Matte drunter: Reibwert 0,35 → 0,6.');
+    } else if (p.matte) toast('Matte drunter – jetzt rutscht’s nicht mehr so leicht.');
   }
-  if (tool === 'strap') cargo.setStrap(p, !p.strap);
+  if (tool === 'strap') { cargo.setStrap(p, !p.strap); if (p.strap) toast('Festgezurrt – die kippt so schnell nicht um.'); }
   if (tool === 'rotate') {
     // um die vordere linke Ecke drehen, damit Kontakt zur Stirnwand erhalten bleibt
     const b = cargo.box(p);
@@ -334,21 +333,6 @@ function syncMusicBtn() {
 }
 syncMusicBtn();
 
-// Fahrstil im Hilfe-Dialog
-const modeBox = $('.modes');
-modeBox.innerHTML = Object.entries(MODES).map(([k, m]) => `<button type="button" data-mode="${k}" aria-pressed="${k === mode}"><b>${m.label}</b><small>${m.hint}</small></button>`).join('');
-modeBox.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-mode]');
-  if (!b) return;
-  mode = b.dataset.mode;
-  setPref('lyt-mode', mode);
-  modeBox.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === mode)));
-  syncModeChip();
-});
-function syncModeChip() { $('.mode-chip').textContent = MODES[mode].label; }
-syncModeChip();
-$('.mode-chip').addEventListener('click', () => helpDlg.showModal());
-
 // Ton erst nach der ersten Berührung (Browser-Regel)
 window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 
@@ -382,12 +366,7 @@ function updateStats() {
   $('.weight .kg').textContent = fmt(mass);
   $('.weight .bar i').style.width = `${Math.min(100, (mass / PAYLOAD) * 100)}%`;
   $('.stat.weight').classList.toggle('over', mass > PAYLOAD);
-  const floorCount = cargo.pallets.filter((p) => cargo.box(p).bottom < 0.3).length;
-  $('.places .n').textContent = floorCount;
-  const cog = centerOfGravity(cargo);
-  const bar = $('.cogbar');
-  bar.classList.toggle('empty', !cog);
-  if (cog) bar.querySelector('i').style.left = `${THREE.MathUtils.clamp(cog.rel, 0, 1) * 100}%`;
+  $('.places .n').textContent = cargo.pallets.length;
   $('.go').disabled = !cargo.pallets.length;
 }
 
@@ -438,28 +417,45 @@ $('.go').addEventListener('click', () => {
   if (drive.active) return;
   select(null);
   preDrive = cargo.snapshot();
-  const r = drive.start(mode);
+  const r = drive.start();
   if (!r.ok) { say(r.reason); return; }
+  world.build(r.route);
+  // der Weihnachtsmann steigt ein
+  santa.group.visible = false;
+  truck.driver.group.visible = true;
   audio.hoho();
   audio.duck(true);
   app.classList.add('driving');
   hud.hidden = false;
   viewBeforeDrive = viewName;
-  setView('oben');
+  chase = true;
 });
 
-function onDriveFrame(info) {
-  hud.querySelector('.phase').textContent = `🎅 ${info.phase.say}`;
-  hud.querySelector('.pname').textContent = info.phase.name;
-  audio.engine(info.phase.name === 'Türen zu' || info.phase.name === 'Stillstand' ? 0.2 : 0.4 + Math.hypot(info.phase.ax, info.phase.az) * info.k);
-  const g = Math.hypot(info.phase.ax, info.phase.az) * info.k;
-  hud.querySelector('.g').textContent = g > 0.02 ? `${g.toFixed(1).replace('.', ',')} g` : '';
-  const arrow = hud.querySelector('.arrow');
-  arrow.style.visibility = info.phase.arrow === undefined ? 'hidden' : 'visible';
-  arrow.style.transform = `rotate(${info.phase.arrow ?? 0}deg)`;
+// Verfolgerkamera: hinter dem LKW, zum Rentier hin nach vorn schwenken
+let chase = false;
+let lastDrive = null;
+function chasePose(info) {
+  const front = info.segIndex >= 6; // Rentier & Stillstand: von vorn
+  const off = front ? new THREE.Vector3(-6.5, 3.4, -17.5) : new THREE.Vector3(0.0, 11.5, 10.5);
+  const look = front ? new THREE.Vector3(0, 0.8, -6.5) : new THREE.Vector3(0, 0.4, -3.2);
+  truck.root.updateMatrixWorld();
+  return { pos: off.applyMatrix4(truck.root.matrixWorld), target: look.applyMatrix4(truck.root.matrixWorld) };
 }
 
-function showReport(items) {
+function onDriveFrame(info) {
+  lastDrive = info;
+  hud.querySelector('.phase').textContent = `🎅 ${info.seg.say}`;
+  hud.querySelector('.speed').textContent = `${Math.round(info.sample.v * 3.6)} km/h`;
+  audio.engine(0.2 + info.sample.v / 9 * 0.6);
+  // Rentier: läuft los, wenn das Dorf auftaucht, und steht beim Bremsen auf der Straße
+  const S = info.route.segs;
+  const i0 = S[5].start, i1 = S[6].start + 50;
+  const i = info.index;
+  world.reindeer(i < i0 ? 0 : (i - i0) / (i1 - i0), performance.now() / 1000);
+}
+
+function showReport(rep) {
+  const items = rep.items;
   app.classList.remove('driving');
   hud.hidden = true;
   audio.engine(0);
@@ -468,7 +464,7 @@ function showReport(items) {
   const warn = items.filter((i) => i.kind === 'warn').length;
   $('.report .title').textContent = bad ? 'Oh je, Wichtel … da hat’s gerumpelt' : warn ? 'Angekommen – mit etwas Gewackel' : 'Ho ho ho – danke, Wichtel! Alles heil.';
   if (!bad && !warn) { audio.fanfare(); santa.cheer(); } else if (bad) audio.ohno();
-  $('.report .summary').textContent = `${cargo.pallets.length} Paletten, ${fmt(cargo.pallets.reduce((s, p) => s + p.good.mass, 0))} kg · Fahrstil „${MODES[mode].label}“.`;
+  $('.report .summary').textContent = rep.total ? `${rep.ok} von ${rep.total} Paletten heil angekommen.` : '';
   $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
   reportDlg.showModal();
 }
@@ -476,10 +472,16 @@ function showReport(items) {
 function backToRamp() {
   if (reportDlg.open) reportDlg.close();
   cargo.setRearWall(false);
-  doors.set(1);
+  // zurück an die Rampe, Weihnachtsmann steigt aus
+  chase = false;
+  truck.park();
+  truck.doors.set(1);
+  world.hide();
+  santa.group.visible = true;
+  truck.driver.group.visible = false;
   if (preDrive) cargo.restore(preDrive);
   preDrive = null;
-  setView(viewBeforeDrive);
+  setView(viewBeforeDrive, true);
   changed();
 }
 reportDlg.addEventListener('cancel', (e) => { e.preventDefault(); backToRamp(); });
@@ -541,7 +543,7 @@ function frame(now) {
   while (acc >= DT && steps < 4) {
     if (drive.active) {
       const info = drive.tick(DT);
-      if (info?.done) { cargo.step(); showReport(info.report); }
+      if (info?.done) { cargo.step(); showReport(info.report); truck.driver.cheer?.(); }
       else {
         if (info) onDriveFrame(info);
         cargo.step();
@@ -555,20 +557,20 @@ function frame(now) {
   }
   if (steps === 4) acc = 0;
 
-  // Kamera weich nachführen, beim Bremsen leicht wackeln
-  if (goal) {
-    camPos.lerp(goal.pos, 1 - Math.pow(0.001, dt));
-    camTarget.lerp(goal.target, 1 - Math.pow(0.001, dt));
+  // Kamera weich nachführen
+  const g = chase && lastDrive ? chasePose(lastDrive) : goal;
+  if (g) {
+    const k = 1 - Math.pow(chase ? 0.08 : 0.001, dt);
+    camPos.lerp(g.pos, k);
+    camTarget.lerp(g.target, k);
   }
   camera.position.copy(camPos);
-  if (drive.active) {
-    const s = 0.02;
-    camera.position.x += (Math.random() - 0.5) * s;
-    camera.position.y += (Math.random() - 0.5) * s;
-  }
   camera.lookAt(camTarget);
-  snow.update(dt, now / 1000);
+  followSun(truck.root.position);
+  snow.update(dt, now / 1000, camTarget, !chase);
   santa.update(dt, now / 1000);
+  truck.driver.update(dt, now / 1000);
+  if (chase && !drive.active) world.reindeer(1, now / 1000);
   // Probe-Lichter funkeln
   const tw = 0.55 + 0.45 * Math.sin(now / 260);
   for (const p of cargo.pallets) if (p.good.look === 'lights') {
@@ -599,5 +601,6 @@ else setTimeout(() => say('Ho ho ho, da bist du ja, mein Wichtel! Hilfst du mir 
 // für Tests
 window.__lyt = {
   cargo, drive, placement, autoPlace, randomLoad, setView,
+  get driveIndex() { return lastDrive?.index ?? -1; },
   project: (v) => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; },
 };

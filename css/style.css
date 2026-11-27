@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   font-size: 19px; font-weight: 800; background: #f4f1ea; color: #2a1a10; padding: 9px 16px; border-radius: 14px; max-width: 90vw; text-align: center;
 }
 .drive-hud .force { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--amber); background: var(--panel); padding: 4px 12px; border-radius: 999px; font-size: 13px; }
-.drive-hud .pname { color: var(--text); }
+.drive-hud .speed { color: var(--text); font-variant-numeric: tabular-nums; }
 .drive-hud .arrow { display: inline-block; font-size: 28px; transition: transform 0.2s; }
 
 .toast {
@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; flex-direction: column; gap: 8px;
 }
 .stats {
-  display: grid; grid-template-columns: 1.2fr 1.3fr 0.8fr; gap: 8px; padding: 0 12px; font-size: 12px;
+  display: grid; grid-template-columns: 1.6fr 1fr; gap: 8px; padding: 0 12px; font-size: 12px;
 }
 .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .stat .label { color: var(--muted); font-size: 11px; }
@@ -164,7 +164,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 4px 18px rgba(214, 52, 63, 0.35);
 }
 .go:disabled { opacity: 0.4; box-shadow: none; }
-#app.driving .views, #app.driving .acts { opacity: 0.35; pointer-events: none; }
+#app.driving .views, #app.driving .acts { visibility: hidden; }
 #app.driving .dock { visibility: hidden; }
 
 /* Dialoge als Bottom-Sheets */

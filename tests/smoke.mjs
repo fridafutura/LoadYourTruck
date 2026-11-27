@@ -122,8 +122,11 @@ if (mode === 'looks') {
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${OUT}/l2-seite.png` });
   await page.click('.go');
-  await page.waitForTimeout(1800);
-  await page.screenshot({ path: `${OUT}/l3-fahrt.png` });
+  // Bilder an markanten Stellen der Fahrt (Index in 1/60 s)
+  for (const [i, name] of [[200, 'l3a-anfahren'], [560, 'l3b-kurve'], [900, 'l3c-rentier'], [1060, 'l3d-stopp']]) {
+    await page.waitForFunction((n) => window.__lyt.driveIndex >= n || document.querySelector('dialog.report[open]'), i, { timeout: 120000 });
+    await page.screenshot({ path: `${OUT}/${name}.png` });
+  }
   await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/l4-bericht.png` });

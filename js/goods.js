@@ -51,10 +51,10 @@ export const GOODS = [
     note: 'Sperrig gestapelt. Nicht überstapelbar.' },
   { id: 'kerzen', name: 'Stumpenkerzen', short: 'Kerzen', icon: 'kerze', color: '#f3ead6', look: 'candles',
     h: 1.2, mass: 390, stackable: true, maxTop: 300, fragile: null,
-    note: 'Wachs, mittelschwer. (Natürlich nicht angezündet.)' },
+    note: 'Natürlich nicht angezündet!' },
   { id: 'heu', name: 'Heu für die Rentiere', short: 'Heu', icon: 'heu', color: '#d9b45a', look: 'hay',
     h: 1.05, mass: 480, stackable: true, maxTop: 600, fragile: null,
-    note: 'Proviant für Rudolf & Co. Gut stapelbar.' },
+    note: 'Proviant für die Rentiere. Gut stapelbar.' },
 ];
 
 export const GOODS_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));
