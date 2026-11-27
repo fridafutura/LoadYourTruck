@@ -7,6 +7,7 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 ## Leitplanken (bewusst entschieden – nicht ohne Rückfrage ändern)
 
 - **Kein Stress:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck. Der Bericht ist freundlich.
+- **Freies Beladen:** kein Wunschzettel, keine Aufträge, keine Pflichtware – der Wichtel lädt, was er will (entschieden 11/2026).
 - **Bissl nerdig ist erwünscht:** Reibwerte, Matten, Gurte, g-Kräfte – sichtbar, aber freiwillig.
 - **Fahrstil „Gemütlich“ ist Standard** (0,25 g / 0,3 g / 0,5 g). „Nach Norm“ (EN 12195-1: 0,5 / 0,5 / 0,8 g)
   ist die Nerd-Option. Wer lückenlos lädt, muss in „Gemütlich“ durchkommen.
