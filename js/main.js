@@ -1,0 +1,518 @@
+import * as THREE from 'three';
+import { GOODS, GOODS_BY_ID, PALLET, iconSVG } from './goods.js';
+import { createScene, viewPose, makeGhost, TRUCK } from './scene.js';
+import { createCargo } from './cargo.js';
+import { createDrive, centerOfGravity, PAYLOAD, fmt } from './drive.js';
+
+const $ = (s) => document.querySelector(s);
+const app = $('#app');
+const canvas = $('#view');
+const STORE = 'lyt-load-v1';
+const DT = 1 / 60;
+
+const { renderer, scene, camera, snow, doors } = createScene(canvas);
+const cargo = await createCargo(scene);
+const drive = createDrive(cargo, doors);
+const ghost = makeGhost();
+scene.add(ghost);
+
+// --- Kamera ------------------------------------------------------------------
+let viewName = 'rampe';
+let camPos = new THREE.Vector3(), camTarget = new THREE.Vector3();
+let goal = null;
+let fit = { tv: 0.4, th: 0.2 };
+function setView(name, instant = false) {
+  viewName = name;
+  goal = viewPose(name, fit.tv, fit.th);
+  if (instant) { camPos.copy(goal.pos); camTarget.copy(goal.target); }
+  document.querySelectorAll('.views button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === name)));
+}
+// Der Laderaum soll in den freien Bereich zwischen Kopfzeile und Leiste passen:
+// Bildmitte per View-Offset dorthin verschieben.
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setSize(w, h, false);
+  const top = $('.views').getBoundingClientRect().bottom + 4;
+  const bottom = $('.tray').getBoundingClientRect().top - (selbar.hidden ? $('.stats') : selbar).offsetHeight + 4;
+  const c = (top + bottom) / 2;
+  const free = Math.max(120, bottom - top);
+  const fullH = 2 * Math.max(c, h - c);
+  camera.aspect = w / fullH;
+  camera.setViewOffset(w, fullH, 0, fullH / 2 - c, w, h);
+  camera.updateProjectionMatrix();
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  fit = { tv: (t * free) / fullH, th: (t * w) / fullH };
+  goal = viewPose(viewName, fit.tv, fit.th);
+}
+window.addEventListener('resize', resize);
+document.querySelectorAll('.views button').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)));
+
+// --- Ware-Leiste ---------------------------------------------------------------
+const tray = $('.tray');
+for (const g of GOODS) {
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = 'card';
+  card.dataset.good = g.id;
+  const light = ['#dfe6ee', '#f3ead6', '#e8c55a'].includes(g.color);
+  card.innerHTML = `<span class="sw" style="background:${g.color}">${iconSVG(g.icon, light ? '#333' : '#fff')}</span>
+    <span class="nm">${g.short}</span><span class="kg">${fmt(g.mass)} kg</span>`;
+  card.setAttribute('aria-label', `${g.name}, ${fmt(g.mass)} kg`);
+  tray.append(card);
+}
+
+// --- Platzierung -------------------------------------------------------------
+const overlap = (a, b) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02
+  && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02;
+
+function footprint(x, z, rot) {
+  const hx = rot ? PALLET.l / 2 : PALLET.w / 2;
+  const hz = rot ? PALLET.w / 2 : PALLET.l / 2;
+  return { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, hx, hz };
+}
+
+// Wohin käme Palette p (oder Ware good), wenn man sie bei x/z loslässt?
+function placement(good, x, z, rot, exclude) {
+  const { W, L, H } = TRUCK;
+  let f = footprint(x, z, rot);
+  if (f.minZ > L / 2 - 0.15 || Math.abs(x) > W / 2 + 0.9) return { out: true, x, z, y: 0, f };
+  x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
+  z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz);
+  f = footprint(x, z, rot);
+  const others = cargo.pallets.filter((q) => q !== exclude).map((q) => ({ q, b: cargo.box(q) }));
+
+  // Auflagehöhe: höchste Palette, die deutlich unter dem Grundriss liegt
+  let y = 0;
+  const area = 4 * f.hx * f.hz;
+  for (const { b } of others) {
+    const ox = Math.min(f.maxX, b.maxX) - Math.max(f.minX, b.minX);
+    const oz = Math.min(f.maxZ, b.maxZ) - Math.max(f.minZ, b.minZ);
+    if (ox > 0 && oz > 0 && ox * oz > 0.25 * area) y = Math.max(y, b.top);
+  }
+  const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
+
+  // Einrasten an Wänden und Nachbarn (bis 15 cm)
+  const SNAP = 0.15;
+  const snapAxis = (min, max, cands) => {
+    let best = 0, bd = SNAP;
+    for (const [edge, isMin] of cands) {
+      const d = edge - (isMin ? min : max);
+      if (Math.abs(d) < bd) { bd = Math.abs(d); best = d; }
+    }
+    return best;
+  };
+  const xc = [[-W / 2, true], [W / 2, false]];
+  const zc = [[-L / 2, true]];
+  for (const b of level) {
+    if (Math.min(f.maxZ, b.maxZ) - Math.max(f.minZ, b.minZ) > 0.05) xc.push([b.maxX, true], [b.minX, false]);
+    if (Math.min(f.maxX, b.maxX) - Math.max(f.minX, b.minX) > 0.05) zc.push([b.maxZ, true], [b.minZ, false]);
+  }
+  x += snapAxis(f.minX, f.maxX, xc);
+  z += snapAxis(f.minZ, f.maxZ, zc);
+  f = footprint(x, z, rot);
+
+  // Überschneidungen auf gleicher Ebene auflösen
+  for (let it = 0; it < 4; it++) {
+    let moved = false;
+    for (const b of level) {
+      if (!overlap(f, b)) continue;
+      const px = Math.min(f.maxX, b.maxX) - Math.max(f.minX, b.minX);
+      const pz = Math.min(f.maxZ, b.maxZ) - Math.max(f.minZ, b.minZ);
+      if (px < pz) x += (x < (b.minX + b.maxX) / 2 ? -px : px);
+      else z += (z < (b.minZ + b.maxZ) / 2 ? -pz : pz);
+      x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
+      z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz);
+      f = footprint(x, z, rot);
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  let reason = null;
+  if (level.some((b) => overlap(f, b))) reason = 'Da ist kein Platz.';
+  else if (y + PALLET.h + good.h > H + 0.001) reason = `Zu hoch – innen sind nur ${String(H).replace('.', ',')} m Platz.`;
+  return { out: false, valid: !reason, reason, x, z, y, f };
+}
+
+const SLOTS = [];
+for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) {
+  SLOTS.push({ x: -TRUCK.W / 2 + (TRUCK.W - 3 * PALLET.w) / 2 + PALLET.w / 2 + i * PALLET.w, z: -TRUCK.L / 2 + PALLET.l / 2 + j * PALLET.l });
+}
+function freeSlot() {
+  for (const s of SLOTS) {
+    const f = footprint(s.x, s.z, 0);
+    if (!cargo.pallets.some((q) => { const b = cargo.box(q); return b.bottom < 0.3 && overlap(f, b); })) return s;
+  }
+  return null;
+}
+
+function autoPlace(goodId) {
+  const s = freeSlot();
+  if (!s) return toast('Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
+  const p = cargo.add(goodId, { x: s.x, y: 0.4, z: s.z, rot: 0 });
+  select(p);
+  changed();
+}
+
+// --- Ziehen ------------------------------------------------------------------
+const ray = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function pointerWorld(cx, cy, exclude) {
+  ndc.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const meshes = cargo.pallets.filter((q) => q !== exclude).map((q) => q.mesh);
+  const hit = ray.intersectObjects(meshes, true).find((h) => h.object.visible && h.object.type === 'Mesh');
+  if (hit) return hit.point;
+  const pt = new THREE.Vector3();
+  return ray.ray.intersectPlane(floorPlane, pt) ? pt : null;
+}
+function pickPallet(cx, cy) {
+  ndc.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const hit = ray.intersectObjects(cargo.pallets.map((q) => q.mesh), true).find((h) => h.object.visible && h.object.type === 'Mesh');
+  return hit ? cargo.byId(hit.object.userData.palletId) : null;
+}
+
+let pending = null; // Zeiger gedrückt, Ziehen noch nicht begonnen
+let drag = null;
+
+function beginDrag(p, isNew, cx, cy) {
+  const tr = p.body.translation();
+  drag = { p, isNew, rot: isNew ? 0 : cargo.rotOf(p), from: { x: tr.x, y: tr.y, z: tr.z }, place: null };
+  cargo.makeKinematic(p);
+  select(null);
+  updateDrag(cx, cy);
+}
+function updateDrag(cx, cy) {
+  const pt = pointerWorld(cx, cy, drag.p);
+  if (!pt) return;
+  const pl = placement(drag.p.good, pt.x, pt.z, drag.rot, drag.p);
+  drag.place = pl;
+  cargo.moveKinematic(drag.p, { x: pl.x, y: pl.y + 0.3, z: pl.z }, drag.rot);
+  ghost.visible = true;
+  ghost.scale.set(pl.f.hx * 2, pl.f.hz * 2, 1);
+  ghost.position.set(pl.x, pl.y + 0.01, pl.z);
+  ghost.material.color.set(pl.out ? '#8a96a6' : pl.valid ? '#7cf29a' : '#ff6b6b');
+}
+function endDrag() {
+  const { p, isNew, place, from, rot } = drag;
+  drag = null;
+  ghost.visible = false;
+  if (!place || place.out) {
+    cargo.remove(p);
+  } else if (!place.valid) {
+    toast(place.reason);
+    if (isNew) cargo.remove(p);
+    else cargo.dropAt(p, from, rot);
+  } else {
+    cargo.dropAt(p, { x: place.x, y: place.y + 0.01, z: place.z }, rot);
+    select(p);
+  }
+  changed();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (drive.active || drag) return;
+  const p = pickPallet(e.clientX, e.clientY);
+  pending = { kind: 'pallet', p, x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+tray.addEventListener('pointerdown', (e) => {
+  const card = e.target.closest('.card');
+  if (!card || drive.active || drag) return;
+  pending = { kind: 'card', good: card.dataset.good, x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+window.addEventListener('pointermove', (e) => {
+  if (drag) { updateDrag(e.clientX, e.clientY); return; }
+  if (!pending || e.pointerId !== pending.id) return;
+  const dx = e.clientX - pending.x, dy = e.clientY - pending.y;
+  if (pending.kind === 'pallet' && pending.p && Math.hypot(dx, dy) > 8) {
+    beginDrag(pending.p, false, e.clientX, e.clientY);
+    pending = null;
+  } else if (pending.kind === 'card' && dy < -14 && Math.abs(dy) > Math.abs(dx)) {
+    const p = cargo.add(pending.good, { x: 0, y: 3, z: TRUCK.L / 2 + 1, kinematic: true });
+    pending = null;
+    beginDrag(p, true, e.clientX, e.clientY);
+  }
+});
+window.addEventListener('pointerup', (e) => {
+  if (drag) { endDrag(); return; }
+  if (!pending || e.pointerId !== pending.id) return;
+  const moved = Math.hypot(e.clientX - pending.x, e.clientY - pending.y);
+  if (moved < 10) {
+    if (pending.kind === 'card') autoPlace(pending.good);
+    else select(pending.p);
+  }
+  pending = null;
+});
+window.addEventListener('pointercancel', () => {
+  pending = null;
+  if (drag) endDrag();
+});
+
+// --- Auswahl -----------------------------------------------------------------
+let selected = null;
+const selbar = $('.selbar');
+function select(p) {
+  if (selected) selected.mesh.userData.sel.visible = false;
+  selected = p && cargo.pallets.includes(p) ? p : null;
+  selbar.hidden = !selected;
+  $('.stats').hidden = !!selected;
+  if (!selected) return;
+  selected.mesh.userData.sel.visible = true;
+  const g = selected.good;
+  $('.selname').innerHTML = `${g.name} · ${fmt(g.mass)} kg <small>– ${g.note}</small>`;
+  selbar.querySelector('[data-tool="matte"]').setAttribute('aria-pressed', String(selected.matte));
+  selbar.querySelector('[data-tool="strap"]').setAttribute('aria-pressed', String(selected.strap));
+}
+selbar.addEventListener('click', (e) => {
+  const tool = e.target.closest('button')?.dataset.tool;
+  const p = selected;
+  if (!tool || !p) return;
+  if (tool === 'delete') { cargo.remove(p); select(null); changed(); return; }
+  if (tool === 'matte') {
+    cargo.setMatte(p, !p.matte);
+    p.body.wakeUp();
+  }
+  if (tool === 'strap') cargo.setStrap(p, !p.strap);
+  if (tool === 'rotate') {
+    // um die vordere linke Ecke drehen, damit Kontakt zur Stirnwand erhalten bleibt
+    const b = cargo.box(p);
+    const rot = 1 - cargo.rotOf(p);
+    const f = footprint(0, 0, rot);
+    const pl = placement(p.good, b.minX + f.hx, b.minZ + f.hz, rot, p);
+    if (!pl.valid) return toast('Zum Drehen ist hier kein Platz.');
+    cargo.dropAt(p, { x: pl.x, y: pl.y + 0.01, z: pl.z }, rot);
+  }
+  select(p);
+  changed();
+});
+
+// --- Menü --------------------------------------------------------------------
+const helpDlg = $('dialog.help');
+document.querySelector('.acts').addEventListener('click', (e) => {
+  const act = e.target.closest('button')?.dataset.act;
+  if (act === 'help') helpDlg.showModal();
+  if (act === 'new') { select(null); cargo.clear(); changed(); }
+  if (act === 'random') randomLoad();
+});
+
+function randomLoad() {
+  select(null);
+  cargo.clear();
+  const ids = GOODS.map((g) => g.id);
+  for (const s of SLOTS) {
+    if (Math.random() < 0.2) continue;
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    const jitter = Math.random() < 0.3 ? (Math.random() - 0.3) * 0.2 : 0;
+    cargo.add(id, { x: s.x, y: 0.01, z: s.z + jitter, rot: 0, matte: Math.random() < 0.3 });
+    // gelegentlich etwas obendrauf
+    const g = GOODS_BY_ID[id];
+    if (Math.random() < 0.25) {
+      const light = GOODS.filter((o) => g.h + o.h + 2 * PALLET.h <= TRUCK.H);
+      if (light.length) {
+        const top = light[Math.floor(Math.random() * light.length)];
+        cargo.add(top.id, { x: s.x, y: PALLET.h + g.h + 0.02, z: s.z + jitter, rot: 0 });
+      }
+    }
+  }
+  changed();
+  toast('Zufällige Ladung. Hält die?');
+}
+
+// --- Anzeige -----------------------------------------------------------------
+function updateStats() {
+  const mass = cargo.pallets.reduce((s, p) => s + p.good.mass, 0);
+  $('.weight .kg').textContent = fmt(mass);
+  $('.weight .bar i').style.width = `${Math.min(100, (mass / PAYLOAD) * 100)}%`;
+  $('.stat.weight').classList.toggle('over', mass > PAYLOAD);
+  const floorCount = cargo.pallets.filter((p) => cargo.box(p).bottom < 0.3).length;
+  $('.places .n').textContent = floorCount;
+  const cog = centerOfGravity(cargo);
+  const bar = $('.cogbar');
+  bar.classList.toggle('empty', !cog);
+  if (cog) bar.querySelector('i').style.left = `${THREE.MathUtils.clamp(cog.rel, 0, 1) * 100}%`;
+  $('.go').disabled = !cargo.pallets.length;
+}
+
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('.toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+let saveTimer = 0;
+function changed() {
+  updateStats();
+  clearTimeout(saveTimer);
+  // nach dem Setzen kurz warten, bis alles liegt
+  saveTimer = setTimeout(() => {
+    updateStats();
+    if (drive.active) return;
+    try { localStorage.setItem(STORE, JSON.stringify(cargo.snapshot())); } catch { /* egal */ }
+  }, 1500);
+}
+
+// --- Fahrt -------------------------------------------------------------------
+const hud = $('.drive-hud');
+const reportDlg = $('dialog.report');
+let preDrive = null;
+let viewBeforeDrive = 'rampe';
+
+$('.go').addEventListener('click', () => {
+  if (drive.active) return;
+  select(null);
+  preDrive = cargo.snapshot();
+  const r = drive.start();
+  if (!r.ok) { toast(r.reason); return; }
+  app.classList.add('driving');
+  hud.hidden = false;
+  viewBeforeDrive = viewName;
+  setView('oben');
+});
+
+function onDriveFrame(info) {
+  hud.querySelector('.phase').textContent = info.phase.name;
+  const g = Math.hypot(info.phase.ax, info.phase.az) * info.k;
+  hud.querySelector('.g').textContent = g > 0.02 ? `${g.toFixed(1).replace('.', ',')} g` : '';
+  const arrow = hud.querySelector('.arrow');
+  arrow.style.visibility = info.phase.arrow === undefined ? 'hidden' : 'visible';
+  arrow.style.transform = `rotate(${info.phase.arrow ?? 0}deg)`;
+}
+
+function showReport(items) {
+  app.classList.remove('driving');
+  hud.hidden = true;
+  const bad = items.filter((i) => i.kind === 'bad').length;
+  const warn = items.filter((i) => i.kind === 'warn').length;
+  $('.report .title').textContent = bad ? 'Das ging schief' : warn ? 'Angekommen – mit Wackeln' : 'Sauber angekommen';
+  $('.report .summary').textContent = `${cargo.pallets.length} Paletten, ${fmt(cargo.pallets.reduce((s, p) => s + p.good.mass, 0))} kg. `
+    + (bad || warn ? `${bad} Schäden, ${warn} Hinweise.` : '');
+  $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
+  reportDlg.showModal();
+}
+
+function backToRamp() {
+  if (reportDlg.open) reportDlg.close();
+  cargo.setRearWall(false);
+  doors.set(1);
+  if (preDrive) cargo.restore(preDrive);
+  preDrive = null;
+  setView(viewBeforeDrive);
+  changed();
+}
+reportDlg.addEventListener('cancel', (e) => { e.preventDefault(); backToRamp(); });
+reportDlg.querySelector('[data-act="back"]').addEventListener('click', backToRamp);
+
+// --- Foto --------------------------------------------------------------------
+const photoDlg = $('dialog.photo');
+let photoBlob = null;
+reportDlg.querySelector('[data-act="photo"]').addEventListener('click', takePhoto);
+photoDlg.querySelector('[data-act="close-photo"]').addEventListener('click', () => photoDlg.close());
+photoDlg.querySelector('[data-act="share"]').addEventListener('click', async () => {
+  if (!photoBlob) return;
+  const file = new File([photoBlob], 'ladung.png', { type: 'image/png' });
+  try {
+    if (navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Meine Ladung' });
+      return;
+    }
+  } catch { /* abgebrochen */ }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(photoBlob);
+  a.download = 'ladung.png';
+  a.click();
+});
+
+function takePhoto() {
+  renderer.render(scene, camera);
+  const src = renderer.domElement;
+  const band = Math.round(56 * renderer.getPixelRatio());
+  const c = document.createElement('canvas');
+  c.width = src.width;
+  c.height = src.height + band;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  g.fillStyle = '#0e1828';
+  g.fillRect(0, src.height, c.width, band);
+  g.fillStyle = '#eef3f9';
+  g.font = `600 ${Math.round(band * 0.32)}px system-ui, sans-serif`;
+  g.textBaseline = 'middle';
+  const mass = cargo.pallets.reduce((s, p) => s + p.good.mass, 0);
+  const date = new Date().toLocaleDateString('de-DE');
+  g.fillText(`❄ LoadYourTruck · ${cargo.pallets.length} Paletten · ${fmt(mass)} kg · ${date}`, band * 0.4, src.height + band / 2);
+  c.toBlob((b) => {
+    photoBlob = b;
+    photoDlg.querySelector('img').src = URL.createObjectURL(b);
+    photoDlg.showModal();
+  }, 'image/png');
+}
+
+// --- Schleife ----------------------------------------------------------------
+let last = performance.now();
+let acc = 0;
+let statTimer = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  acc += dt;
+  let steps = 0;
+  while (acc >= DT && steps < 4) {
+    if (drive.active) {
+      const info = drive.tick(DT);
+      if (info?.done) { cargo.step(); showReport(info.report); }
+      else {
+        if (info) onDriveFrame(info);
+        cargo.step();
+        drive.afterStep();
+      }
+    } else {
+      cargo.step();
+    }
+    acc -= DT;
+    steps++;
+  }
+  if (steps === 4) acc = 0;
+
+  // Kamera weich nachführen, beim Bremsen leicht wackeln
+  if (goal) {
+    camPos.lerp(goal.pos, 1 - Math.pow(0.001, dt));
+    camTarget.lerp(goal.target, 1 - Math.pow(0.001, dt));
+  }
+  camera.position.copy(camPos);
+  if (drive.active) {
+    const s = 0.02;
+    camera.position.x += (Math.random() - 0.5) * s;
+    camera.position.y += (Math.random() - 0.5) * s;
+  }
+  camera.lookAt(camTarget);
+  snow.update(dt, now / 1000);
+  renderer.render(scene, camera);
+
+  statTimer += dt;
+  if (statTimer > 0.5) { statTimer = 0; if (!drive.active) updateStats(); }
+  requestAnimationFrame(frame);
+}
+
+// --- Start -------------------------------------------------------------------
+resize();
+setView('rampe', true);
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (Array.isArray(saved)) cargo.restore(saved);
+} catch { /* leer starten */ }
+updateStats();
+app.classList.remove('loading');
+requestAnimationFrame(frame);
+let seen = false;
+try { seen = localStorage.getItem('lyt-help-seen') === '1'; localStorage.setItem('lyt-help-seen', '1'); } catch { /* egal */ }
+if (!seen) helpDlg.showModal();
+
+// für Tests
+window.__lyt = {
+  cargo, drive, placement, autoPlace, randomLoad, setView,
+  project: (v) => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; },
+};

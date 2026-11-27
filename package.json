@@ -1,0 +1,22 @@
+{
+  "name": "loadyourtruck",
+  "version": "1.0.0",
+  "description": "Paletten mit Winter- und Weihnachtsware in den LKW laden, losfahren und sehen, was passiert.",
+  "scripts": {
+    "test": "node tests/smoke.mjs basic && node tests/smoke.mjs tools"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/fridafutura/LoadYourTruck.git"
+  },
+  "bugs": {
+    "url": "https://github.com/fridafutura/LoadYourTruck/issues"
+  },
+  "homepage": "https://github.com/fridafutura/LoadYourTruck#readme",
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.14.0",
+    "three": "^0.170.0"
+  },
+  "private": true,
+  "type": "module"
+}

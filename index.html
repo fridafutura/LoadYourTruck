@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0e1828">
+  <title>LoadYourTruck</title>
+  <meta name="description" content="Paletten mit Winter- und Weihnachtsware in den LKW laden, losfahren und sehen, was passiert.">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="app" class="loading">
+    <canvas id="view" aria-label="Laderaum des LKW"></canvas>
+
+    <header class="topbar">
+      <h1 class="brand">LoadYourTruck</h1>
+      <nav class="acts">
+        <button type="button" class="word" data-act="new">Neu</button>
+        <button type="button" class="word" data-act="random">Zufall</button>
+        <button type="button" class="word" data-act="help">Hilfe</button>
+      </nav>
+    </header>
+
+    <div class="views" role="group" aria-label="Blickwinkel">
+      <button type="button" data-view="rampe" aria-pressed="true">Rampe</button>
+      <button type="button" data-view="oben" aria-pressed="false">Oben</button>
+      <button type="button" data-view="seite" aria-pressed="false">Seite</button>
+    </div>
+
+    <div class="drive-hud" aria-live="polite" hidden>
+      <div class="phase"></div>
+      <div class="force"><span class="arrow">↑</span><span class="g"></span></div>
+    </div>
+
+    <div class="toast" role="status" aria-live="polite"></div>
+    <div class="loading-word">LKW wird bereitgestellt …</div>
+
+    <section class="dock">
+      <div class="stats">
+        <div class="stat weight">
+          <span class="label">Gewicht</span>
+          <span class="value"><b class="kg">0</b> / 9.000 kg</span>
+          <span class="bar"><i></i></span>
+        </div>
+        <div class="stat cog">
+          <span class="label">Schwerpunkt</span>
+          <span class="cogbar" title="Links Stirnwand, rechts Tür"><span class="zone"></span><i></i></span>
+          <span class="ends"><span>vorn</span><span>Tür</span></span>
+        </div>
+        <div class="stat places">
+          <span class="label">Stellplätze</span>
+          <span class="value"><b class="n">0</b> / 18</span>
+        </div>
+      </div>
+
+      <div class="selbar" hidden>
+        <span class="selname"></span>
+        <div class="tools">
+          <button type="button" data-tool="rotate">Drehen</button>
+          <button type="button" data-tool="matte" aria-pressed="false">Matte</button>
+          <button type="button" data-tool="strap" aria-pressed="false">Gurte</button>
+          <button type="button" data-tool="delete" class="danger">Raus</button>
+        </div>
+      </div>
+
+      <div class="tray" aria-label="Ware"></div>
+
+      <button type="button" class="go" data-act="drive">Losfahren</button>
+    </section>
+
+    <dialog class="sheet help">
+      <h2>So geht’s</h2>
+      <ul>
+        <li><b>Palette ziehen:</b> aus der Leiste nach oben in den Laderaum. <b>Antippen</b> stellt sie auf den nächsten freien Platz.</li>
+        <li><b>Stapeln:</b> auf eine andere Palette ziehen. Nicht alles verträgt Last obendrauf.</li>
+        <li><b>Palette antippen:</b> drehen, Antirutschmatte, Spanngurte – oder raus damit. Zurück in die Leiste ziehen entfernt sie auch.</li>
+        <li><b>Losfahren:</b> Anfahren, zwei Kurven, Vollbremsung. Danach siehst du, was passiert ist.</li>
+      </ul>
+      <h3>Was die Fahrt prüft</h3>
+      <p>Die Kräfte folgen den Prüfwerten der Ladungssicherungsnorm EN 12195-1: <b>0,8 g</b> nach vorn (Bremsen), <b>0,5 g</b> zur Seite (Kurve) und nach hinten (Anfahren).</p>
+      <p>Lückenlos an Stirnwand und Nachbarn geladene Ware kann nicht rutschen. Eine Matte erhöht die Reibung (μ 0,35 → 0,6), Gurte drücken die Palette an den Boden. Die Tür zählt nicht als Sicherung.</p>
+      <p class="fine">Vereinfachtes Modell zum Ausprobieren, kein Ersatz für eine Ladungssicherungsberechnung. Gewichte, Reibwerte und der Schwerpunktbereich sind Näherungen.</p>
+      <form method="dialog"><button class="primary">Los geht’s</button></form>
+    </dialog>
+
+    <dialog class="sheet report">
+      <h2 class="title"></h2>
+      <p class="summary"></p>
+      <ul class="incidents"></ul>
+      <div class="row">
+        <button type="button" data-act="photo">Foto</button>
+        <button type="button" data-act="back" class="primary">Zurück an die Rampe</button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet photo">
+      <img alt="Foto der Ladung">
+      <div class="row">
+        <button type="button" data-act="share" class="primary">Teilen</button>
+        <button type="button" data-act="close-photo">Schließen</button>
+      </div>
+    </dialog>
+  </main>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

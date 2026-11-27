@@ -1,0 +1,121 @@
+// Lädt die App in Chromium, Dateien kommen per route() aus dem Repo / node_modules.
+import { createRequire } from 'module';
+import fs from 'fs';
+import path from 'path';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const OUT = process.env.OUT || path.join(ROOT, 'tests', 'out');
+fs.mkdirSync(OUT, { recursive: true });
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png' };
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+const page = await ctx.newPage();
+const logs = [];
+page.on('console', (m) => logs.push(`[${m.type()}] ${m.text()}`));
+page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message}`));
+
+await page.route('**/*', async (route) => {
+  const u = new URL(route.request().url());
+  let file = null;
+  if (u.host === 'lyt.test') file = path.join(ROOT, u.pathname === '/' ? 'index.html' : u.pathname);
+  else if (u.host === 'cdn.jsdelivr.net') {
+    const m = u.pathname.match(/^\/npm\/((?:@[^/]+\/)?[^@/]+)@[^/]+\/(.*)$/);
+    if (m) file = path.join(ROOT, 'node_modules', m[1], m[2]);
+  }
+  if (file && fs.existsSync(file)) {
+    return route.fulfill({ status: 200, body: fs.readFileSync(file), contentType: types[path.extname(file)] || 'application/octet-stream' });
+  }
+  return route.fulfill({ status: 404, body: 'nf ' + u.href });
+});
+
+const mode = process.argv[2] || 'basic';
+await page.goto('http://lyt.test/');
+await page.waitForFunction(() => window.__lyt, null, { timeout: 30000 });
+await page.waitForTimeout(800);
+await page.screenshot({ path: `${OUT}/s1-help.png` });
+await page.click('dialog.help button.primary');
+
+if (mode === 'basic') {
+  // Antippen in der Leiste
+  for (const id of ['salz', 'salz', 'salz', 'gluehwein', 'kugeln', 'tannen']) {
+    await page.click(`.card[data-good="${id}"]`);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/s2-loaded.png` });
+  // Ziehen aus der Leiste auf eine Salzpalette (Stapeln)
+  const card = await page.locator('.card[data-good="lebkuchen"]').boundingBox();
+  const target = await page.evaluate(() => {
+    const p = window.__lyt.cargo.pallets[0];
+    const v = p.mesh.position.clone(); v.y += 1.1;
+    return null;
+  });
+  await page.mouse.move(card.x + 30, card.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(card.x + 30, card.y - 30, { steps: 4 });
+  await page.mouse.move(195, 330, { steps: 10 });
+  await page.screenshot({ path: `${OUT}/s3-drag.png` });
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/s4-dropped.png` });
+  const state = await page.evaluate(() => window.__lyt.cargo.snapshot());
+  console.log(JSON.stringify(state));
+  await page.click('.go');
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/s5-driving.png` });
+  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/s6-report.png` });
+  console.log(await page.locator('.incidents').innerText());
+  await page.click('[data-act="photo"]');
+  await page.waitForSelector('dialog.photo[open]');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/s7-photo.png` });
+}
+if (mode === 'random') {
+  await page.click('[data-act="random"]');
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/r1.png` });
+  await page.click('.go');
+  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  await page.screenshot({ path: `${OUT}/r2.png` });
+  console.log(await page.locator('.incidents').innerText());
+}
+if (mode === 'tools') {
+  await page.click('.card[data-good="lebkuchen"]');
+  await page.waitForTimeout(1200);
+  await page.click('[data-act="new"]');
+  await page.click('.card[data-good="lichter"]');
+  await page.waitForTimeout(1200);
+  // Palette im Bild antippen
+  // Bildschirmposition der Palette berechnen
+  const scr = await page.evaluate(() => {
+    const p = window.__lyt.cargo.pallets[0];
+    const v = p.mesh.position.clone(); v.y += 1.0;
+    return window.__lyt.project(v);
+  });
+  await page.mouse.click(scr.x, scr.y);
+  await page.waitForTimeout(300);
+  console.log('selbar visible:', await page.locator('.selbar').isVisible(), await page.locator('.selname').innerText());
+  await page.click('[data-tool="rotate"]');
+  await page.click('[data-tool="matte"]');
+  await page.click('[data-tool="strap"]');
+  await page.waitForTimeout(1200);
+  console.log(JSON.stringify(await page.evaluate(() => window.__lyt.cargo.snapshot())));
+  await page.screenshot({ path: `${OUT}/t1.png` });
+}
+if (mode === 'eval') {
+  // Szenario per Skript: argv[3] = JSON-Liste
+  const list = JSON.parse(process.argv[3]);
+  await page.evaluate((l) => { window.__dbg = 1; window.__lyt.cargo.restore(l); }, list);
+  await page.waitForTimeout(2000);
+  await page.click('.go');
+  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  console.log(await page.locator('.incidents').innerText());
+  await page.screenshot({ path: `${OUT}/e1.png` });
+}
+console.log(logs.filter((l) => !l.includes('GPU stall')).join('\n'));
+await browser.close();
