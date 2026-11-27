@@ -2,6 +2,7 @@
 // Breite 0,8 (x), Länge 1,2 (z), Höhe good.h ab Palettenoberkante.
 import * as THREE from 'three';
 import { PALLET } from './goods.js';
+import { model } from './assets.js';
 
 const W = PALLET.w - 0.02, L = PALLET.l - 0.02, Y0 = PALLET.h;
 const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), s = new THREE.Vector3();
@@ -76,15 +77,18 @@ const LOOKS = {
     grp.add(base);
   },
 
-  // Tannen im Netz, stehend gebündelt
+  // Tannen (Kenney) im Netz, stehend gebündelt
   trees(g, grp) {
-    const list = [];
+    const keys = ['tree', 'treeSnowA', 'tree', 'treeSnowB', 'tree', 'treeSnowC'];
+    let k = 0;
     for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const hh = g.h * rnd(0.88, 1);
-      list.push({ p: [(j - 0.5) * 0.36, Y0 + hh / 2, (i - 1) * 0.38], s: [0.95, hh, 0.95], r: [0, rnd(0, 6), 0], c: pick(['#2f6b3f', '#2a5f38', '#367a47']) });
+      const m = model(keys[k++]);
+      const s = (g.h / 1.92) * rnd(0.9, 1);
+      m.scale.set(0.34 / 0.6, s, 0.34 / 0.6);
+      m.position.set((j - 0.5) * 0.36, Y0, (i - 1) * 0.38);
+      m.rotation.y = rnd(0, 6);
+      grp.add(m);
     }
-    grp.add(inst(new THREE.ConeGeometry(0.2, 1, 7), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), list));
-    grp.add(inst(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 6), new THREE.MeshStandardMaterial({ color: '#5a3a1e' }), list.map((it) => ({ p: [it.p[0], Y0 + 0.03, it.p[2]] }))));
     const net = new THREE.Mesh(new THREE.BoxGeometry(W, g.h, L), new THREE.MeshStandardMaterial({ color: '#e7efe9', transparent: true, opacity: 0.14, depthWrite: false }));
     net.position.y = Y0 + g.h / 2;
     grp.add(net);
@@ -173,22 +177,15 @@ const LOOKS = {
     grp.add(bulbs);
   },
 
-  // gestapelte Holzschlitten
+  // gestapelte Kenney-Schlitten
   sleds(g, grp) {
-    const n = Math.floor(g.h / 0.19), runners = [], slats = [], posts = [];
+    const n = Math.max(1, Math.floor(g.h / 0.42));
     for (let k = 0; k < n; k++) {
-      const y = Y0 + k * 0.19;
-      for (const sx of [-0.28, 0.28]) {
-        runners.push({ p: [sx, y + 0.015, 0], s: [0.04, 0.03, L * 0.98] });
-        runners.push({ p: [sx, y + 0.06, L / 2 - 0.06], s: [0.04, 0.09, 0.03], r: [0.5, 0, 0] });
-        for (const z of [-0.35, 0, 0.35]) posts.push({ p: [sx, y + 0.08, z], s: [0.035, 0.1, 0.035] });
-      }
-      for (let i = 0; i < 6; i++) slats.push({ p: [0, y + 0.14, -0.42 + i * 0.17], s: [0.66, 0.025, 0.12] });
+      const m = model(k % 2 ? 'sled' : 'sledLong');
+      m.scale.setScalar(1.16);
+      m.position.set(rnd(-0.02, 0.02), Y0 + k * 0.42, rnd(-0.02, 0.02));
+      grp.add(m);
     }
-    const wood = new THREE.MeshStandardMaterial({ color: '#b98a52', roughness: 0.75 });
-    grp.add(inst(box, new THREE.MeshStandardMaterial({ color: '#8a2a22', roughness: 0.5, metalness: 0.3 }), runners));
-    grp.add(inst(box, wood, slats));
-    grp.add(inst(box, wood, posts));
   },
 
   // Stumpenkerzen in Lagen mit Zwischenpappe
@@ -209,25 +206,25 @@ const LOOKS = {
     grp.add(wrap(g.h));
   },
 
-  // bunte Geschenke mit Schleifenbändern
+  // Kenney-Geschenke, bunt gestapelt
   gifts(g, grp) {
-    const cols = ['#c8323f', '#1f7a4c', '#2d5fb0', '#e0b12e', '#8e3fb0', '#e9e4da', '#d95f2b'];
-    const boxes = [], ribbons = [];
-    let y = Y0;
-    while (y < Y0 + g.h - 0.2) {
+    const keys = ['presentACube', 'presentBCube', 'presentARect', 'presentBRect', 'presentARound', 'presentBRound'];
+    let y = Y0, layer = 0;
+    while (y < Y0 + g.h - 0.3 && layer < 6) {
       let lh = 0;
       for (const it of grid(2, 3, (x, z) => ({ x, z }))) {
-        const sx = rnd(0.26, 0.38), sz = rnd(0.28, 0.38), sy = rnd(0.18, Math.min(0.42, Y0 + g.h - y));
-        lh = Math.max(lh, sy);
-        const ry = rnd(-0.15, 0.15);
-        boxes.push({ p: [it.x, y + sy / 2, it.z], s: [sx, sy, sz], r: [0, ry, 0], c: pick(cols) });
-        ribbons.push({ p: [it.x, y + sy / 2, it.z], s: [sx + 0.006, sy + 0.006, 0.035], r: [0, ry, 0] });
-        ribbons.push({ p: [it.x, y + sy / 2, it.z], s: [0.035, sy + 0.006, sz + 0.006], r: [0, ry, 0] });
+        const key = keys[Math.floor(Math.random() * keys.length)];
+        const m = model(key);
+        const s = key.endsWith('Rect') ? 0.8 : 0.85;
+        m.scale.setScalar(s);
+        m.rotation.y = Math.floor(Math.random() * 4) * Math.PI / 2 + rnd(-0.12, 0.12);
+        m.position.set(it.x, y, it.z);
+        grp.add(m);
+        lh = Math.max(lh, 0.3 * s + 0.06);
       }
-      y += lh + 0.005;
+      y += lh;
+      layer++;
     }
-    grp.add(inst(box, new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 }), boxes));
-    grp.add(inst(box, new THREE.MeshStandardMaterial({ color: '#f1d27a', roughness: 0.3, metalness: 0.6 }), ribbons, false));
     grp.add(wrap(g.h));
   },
 

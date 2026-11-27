@@ -46,12 +46,18 @@ Fahrt mit 0,25 g Anfahren, 0,3 g Kurve, 0,5 g Bremsen; Reibbeiwerte μ 0,35 (Pal
 Schwerpunktbereich pauschal statt fahrzeugspezifischem Lastverteilungsplan.
 Die Physik ist Rapier (starre Körper), Weichkörper gibt es nicht.
 
+## Grafik
+
+3D-Modelle: [Kenney](https://kenney.nl) – „Holiday Kit“ und „Car Kit“, Lizenz CC0 (siehe `models/LICENSE-*.txt`).
+Weihnachtsmann, Laderaum und ein Teil der Waren sind eigene Modelle im selben Stil.
+
 ## Technik
 
 Statische Seite ohne Build: `index.html`, ES-Module in `js/`, Three.js 0.170 und Rapier 0.14 per Import-Map von jsDelivr.
 Jeder statische Webserver genügt (z. B. GitHub Pages).
 
 ```
+js/assets.js  lädt die Kenney-Modelle
 js/goods.js   Warenkatalog und Symbole
 js/looks.js   3D-Optik je Ware
 js/audio.js   Musik und Geräusche (WebAudio)

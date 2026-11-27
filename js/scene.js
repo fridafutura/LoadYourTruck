@@ -19,14 +19,15 @@ export function createScene(canvas) {
   renderer.toneMappingExposure = 1.05;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#101c30');
-  scene.fog = new THREE.Fog('#101c30', 30, 110);
+  // heller Wintertag im Kenney-Stil
+  scene.background = new THREE.Color('#bcd3ee');
+  scene.fog = new THREE.Fog('#cfdcef', 40, 130);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
 
   // Licht: kühler Winterhimmel, warmes Licht; die Sonne folgt dem LKW (für Schatten)
-  scene.add(new THREE.HemisphereLight('#bcd3f0', '#3a2a1c', 1.1));
-  const sun = new THREE.DirectionalLight('#ffe2b8', 2.2);
+  scene.add(new THREE.HemisphereLight('#f2f4ff', '#8e86a8', 1.6));
+  const sun = new THREE.DirectionalLight('#fff3df', 2.0);
   const SUN_OFF = new THREE.Vector3(3.5, 9, 7);
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
@@ -45,12 +46,12 @@ export function createScene(canvas) {
   follow(new THREE.Vector3(0, 0, -1.5));
 
   // Hof: Schnee, Laderampe mit Warnstreifen
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: '#cdd7e3', roughness: 1 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), new THREE.MeshStandardMaterial({ color: '#f1f3fa', roughness: 1 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = GROUND_Y;
   ground.receiveShadow = true;
   scene.add(ground);
-  const ramp = new THREE.Mesh(new THREE.BoxGeometry(TRUCK.W + 3, -GROUND_Y, 4), new THREE.MeshStandardMaterial({ color: '#5d6672', roughness: 0.9 }));
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(TRUCK.W + 3, -GROUND_Y, 4), new THREE.MeshStandardMaterial({ color: '#8f8ba3', roughness: 0.9 }));
   ramp.position.set(0, GROUND_Y / 2, TRUCK.L / 2 + 2.15);
   ramp.receiveShadow = true;
   scene.add(ramp);

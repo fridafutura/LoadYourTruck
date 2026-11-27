@@ -14,7 +14,11 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
   Anfahren 0,25 g, Kurven 0,3 g, Rentier-Bremsung 0,5 g. Kräfte auf die Ladung kommen aus der Bewegung.
   Wer lückenlos lädt, muss heil ankommen. Es gibt nur diesen einen Fahrstil.
 - **Rollen:** Spielerin = Wichtel, Weihnachtsmann = freundlicher Chef, der kommentiert und lobt (nicht bei jeder Aktion).
-  Beim Laden steht er an der Rampe, bei der Fahrt sitzt er am Steuer. Das Rentier hat keine rote Nase (kein Rudolph).
+  Beim Laden steht er an der Rampe, bei der Fahrt sitzt er am Steuer. Das Rentier heißt nicht „Rudolph“ (geschützte Figur).
+- **Look: Kenney-Stil** (entschieden 11/2026): Modelle aus Kenneys „Holiday Kit“ und „Car Kit“ (CC0) in `models/`,
+  heller Wintertag, Kenney-Farbwelt (Lavendelweiß, Violettgrau, Rot #e04f3f, Grün #3f8f6a, Gelb #f7c04a), Schrift Fredoka.
+  Eigene Modelle (Weihnachtsmann, Laderaum, manche Waren) im selben Stil: kräftige Farben, grob facettiert.
+  Verworfen: Aquarell/Bilderbuch und Retro-Werbung mit Glühen/Filmkorn.
 - **Waren:** nur winter- oder weihnachtsbezogen, jede mit eigener 3D-Optik (`js/looks.js`), sichtbar unterscheidbar.
 - **Musik/Töne:** nur gemeinfreie Melodien, live per WebAudio erzeugt (`js/audio.js`). Keine Aufnahmen, keine aktuellen Songs.
 - **Vorbild stulle.app:** nur das Prinzip (Sandkasten mit Physik, Foto). Keinen Look, keine Texte, keine Assets übernehmen.
@@ -22,7 +26,10 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 
 ## Technik
 
-- Statische Seite ohne Build: `index.html`, `css/style.css`, ES-Module in `js/`.
+- Statische Seite ohne Build: `index.html`, `css/style.css`, ES-Module in `js/`, Modelle in `models/` (GLB).
+- `js/assets.js` lädt alle Kenney-Modelle vor dem Szenenaufbau (`model(key)` klont, `meshOf(key)` für Instancing).
+  Neues Modell: GLB aus dem Kenney-Paket nach `models/…` kopieren und in `LIST` eintragen.
+  Fahrerhaus = Kenney „delivery-flat“ ohne Ladefläche; Scheiben über Transparenz in `models/car/Textures/colormap.png`.
 - Three.js 0.170 und Rapier 0.14 per Import-Map von jsDelivr (feste Versionen).
 - `js/goods.js` Katalog · `js/looks.js` Optik der Waren · `js/truck.js` LKW (Laderaum, Fahrerhaus, Räder) ·
   `js/santa.js` Weihnachtsmann & Rentier · `js/world.js` Landschaft · `js/route.js` Fahrstrecke ·

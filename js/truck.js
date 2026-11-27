@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PALLET } from './goods.js';
 import { makeSanta } from './santa.js';
+import { model } from './assets.js';
 
 export const TRUCK = { W: 2.46, L: 7.3, H: 2.65 };
 export const GROUND_Y = -1.15;
@@ -65,10 +66,10 @@ function buildBox(root) {
   root.add(floor);
 
   const t = 0.05;
-  const aluminium = mat('#d9dee4', { metalness: 0.35, roughness: 0.45 });
+  const aluminium = mat('#e7e5f0', { roughness: 0.6 });
   add(root, new THREE.BoxGeometry(W + 2 * t, H, t), aluminium, [0, H / 2, -L / 2 - t / 2]);
   const glass = new THREE.MeshStandardMaterial({ color: '#e9eef3', roughness: 0.4, metalness: 0.1, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
-  const rail = mat('#b9c2cc', { metalness: 0.5, roughness: 0.4 });
+  const rail = mat('#c9c6db', { roughness: 0.5 });
   for (const s of [-1, 1]) {
     const side = add(root, new THREE.BoxGeometry(t, H, L), glass, [s * (W / 2 + t / 2), H / 2, 0], null, false);
     side.renderOrder = 2;
@@ -93,8 +94,8 @@ function buildBox(root) {
 
 function buildDoors(root) {
   const { W, L, H } = TRUCK;
-  const m = mat('#dfe5ec', { metalness: 0.3, roughness: 0.45 });
-  const bar = mat('#8d97a3', { metalness: 0.7, roughness: 0.3 });
+  const m = mat('#e7e5f0', { roughness: 0.6 });
+  const bar = mat('#8f8ba3', { roughness: 0.4 });
   const doors = [];
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group();
@@ -109,101 +110,81 @@ function buildDoors(root) {
   return api;
 }
 
-// --- Fahrerhaus (Frontlenker) -----------------------------------------------------
+// --- Fahrerhaus: Kenney „delivery-flat“ (CC0), nur der Kabinenteil ------------------
+// Maßstab Kenney → Meter: etwas höher und länger als breit, damit die Kabine zum hohen Koffer passt
+const CAB = { x: 1.75, y: 2.1, z: 1.85 };
+const CAB_S = 1.75; // Räder
 function buildCab(root) {
-  const cab = new THREE.Group();
-  cab.position.set(0, 0, -TRUCK.L / 2 - 0.2 - 1.1); // Rückwand 20 cm vor der Stirnwand
-  root.add(cab);
-  const CW = 2.48;
-  const red = mat('#b51621', { metalness: 0.35, roughness: 0.35 });
-  const dark = mat('#26292e', { roughness: 0.7 });
-  const chrome = mat('#cfd5db', { metalness: 0.95, roughness: 0.15 });
-  const glassM = new THREE.MeshStandardMaterial({ color: '#8fb4c8', metalness: 0.6, roughness: 0.05, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false });
-
-  // Karosserie: Unterteil, Schlafkabine hinten, Dach, Säulen
-  add(cab, rbox(CW, 1.4, 2.2, 0.1), red, [0, -0.1, 0]);
-  add(cab, rbox(CW, 1.2, 0.75, 0.08), red, [0, 1.15, 0.725]);
-  add(cab, rbox(CW, 0.22, 2.2, 0.08), red, [0, 1.8, 0]);
-  for (const s of [-1, 1]) {
-    add(cab, new THREE.BoxGeometry(0.1, 1.2, 0.1), red, [s * (CW / 2 - 0.05), 1.15, -1.04]);
-    add(cab, new THREE.BoxGeometry(0.1, 1.2, 0.1), red, [s * (CW / 2 - 0.05), 1.15, 0.32]);
-  }
-  // Scheiben
-  const ws = add(cab, new THREE.PlaneGeometry(CW - 0.2, 1.12), glassM, [0, 1.15, -1.07], [0, Math.PI, 0], false);
-  ws.renderOrder = 3;
-  for (const s of [-1, 1]) {
-    const sg = add(cab, new THREE.PlaneGeometry(1.26, 1.1), glassM, [s * (CW / 2 - 0.02), 1.15, -0.36], [0, s * Math.PI / 2, 0], false);
-    sg.renderOrder = 3;
-  }
-  // Innenraum: Armaturenbrett, Lenkrad, Sitze
-  add(cab, new THREE.BoxGeometry(CW - 0.25, 0.2, 0.4), dark, [0, 0.62, -0.82]);
-  add(cab, new THREE.TorusGeometry(0.2, 0.028, 8, 24), dark, [-0.55, 0.92, -0.62], [-1.0, 0, 0]);
-  add(cab, new THREE.CylinderGeometry(0.03, 0.03, 0.4, 8), dark, [-0.55, 0.78, -0.72], [-1.0, 0, 0]);
-  for (const s of [-1, 1]) {
-    add(cab, rbox(0.55, 0.15, 0.55, 0.05), dark, [s * 0.55, 0.42, 0.0]);
-    add(cab, rbox(0.55, 0.75, 0.14, 0.05), dark, [s * 0.55, 0.85, 0.3]);
-  }
-  // Front: Kühlergrill mit Lamellen, Kranz, Scheinwerfer, Blinker, Stoßfänger, Sonnenblende
-  add(cab, rbox(1.55, 0.62, 0.06, 0.03), dark, [0, 0.08, -1.11]);
-  for (let i = 0; i < 5; i++) add(cab, new THREE.BoxGeometry(1.45, 0.035, 0.03), chrome, [0, -0.15 + i * 0.12, -1.145]);
-  add(cab, new THREE.TorusGeometry(0.17, 0.055, 10, 24), mat('#1e5b34', { roughness: 0.9 }), [0, 0.12, -1.17]);
-  add(cab, new THREE.SphereGeometry(0.05, 10, 8), mat('#c41e2a'), [0, -0.04, -1.2]);
-  for (const s of [-1, 1]) {
-    add(cab, new THREE.SphereGeometry(0.035, 8, 6), mat('#c41e2a'), [s * 0.12, 0.27, -1.2]);
-    add(cab, rbox(0.46, 0.2, 0.08, 0.04), new THREE.MeshStandardMaterial({ color: '#fff6dc', emissive: '#ffe7a8', emissiveIntensity: 1.4 }), [s * 0.88, -0.42, -1.11]);
-    add(cab, rbox(0.14, 0.12, 0.08, 0.03), new THREE.MeshStandardMaterial({ color: '#ffb02e', emissive: '#ff9a1a', emissiveIntensity: 0.6 }), [s * 1.13, -0.42, -1.1]);
-  }
-  add(cab, rbox(CW + 0.02, 0.3, 0.2, 0.05), mat('#2d3036', { roughness: 0.5 }), [0, -0.68, -1.1]);
-  add(cab, rbox(CW - 0.05, 0.06, 0.28, 0.02), red, [0, 1.74, -1.2]);
-  // Dachspoiler bis auf Höhe des Kofferaufbaus
-  const sh = new THREE.Shape();
-  sh.moveTo(-0.95, 1.9); sh.lineTo(0.95, 1.9); sh.lineTo(0.95, TRUCK.H - 0.05);
-  sh.quadraticCurveTo(0.2, TRUCK.H - 0.15, -0.95, 2.0); sh.closePath();
-  const sp = new THREE.ExtrudeGeometry(sh, { depth: CW - 0.2, bevelEnabled: false });
-  sp.rotateY(-Math.PI / 2);
-  sp.translate((CW - 0.2) / 2, 0, 0);
-  add(cab, sp, red, [0, 0, 0]);
-  // Spiegel, Trittstufen, Türgriffe, Beschriftung
-  const logo = textTexture(512, 160, (c, w, h) => {
-    c.clearRect(0, 0, w, h);
-    c.fillStyle = '#f4e3b0';
-    c.font = 'italic 700 64px Georgia, serif';
-    c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.fillText('Nordpol-Express', w / 2, h * 0.42);
-    c.font = '600 30px system-ui, sans-serif';
-    c.fillText('❄  Geschenke & mehr  ❄', w / 2, h * 0.82);
+  const m = model('truck');
+  // Hinterräder und Ladefläche entfernen: wir haben unseren eigenen Laderaum
+  const drop = [];
+  m.traverse((o) => { if (o.name.startsWith('wheel-back')) drop.push(o); });
+  drop.forEach((o) => o.parent.remove(o));
+  const frontWheels = [];
+  m.traverse((o) => {
+    if (o.name.startsWith('wheel-front')) frontWheels.push(o);
+    if (o.isMesh && o.name === 'body') {
+      // Dreiecke der Ladefläche (hinter der Kabine, z < 0,28) verwerfen
+      const g = o.geometry.clone();
+      const pos = g.attributes.position, idx = g.index.array, keep = [];
+      for (let i = 0; i < idx.length; i += 3) {
+        const cz = (pos.getZ(idx[i]) + pos.getZ(idx[i + 1]) + pos.getZ(idx[i + 2])) / 3;
+        if (cz > 0.28) keep.push(idx[i], idx[i + 1], idx[i + 2]);
+      }
+      g.setIndex(keep);
+      o.geometry = g;
+      // Scheiben der Kabine sind in der Farbpalette halbtransparent
+      o.material = o.material.clone();
+      o.material.transparent = true;
+      o.material.depthWrite = true;
+    }
   });
-  const logoMat = new THREE.MeshStandardMaterial({ map: logo, transparent: true, roughness: 0.5 });
-  for (const s of [-1, 1]) {
-    add(cab, new THREE.CylinderGeometry(0.02, 0.02, 0.35, 6), dark, [s * (CW / 2 + 0.15), 1.35, -0.95], [0, 0, Math.PI / 2]);
-    add(cab, rbox(0.08, 0.42, 0.24, 0.03), dark, [s * (CW / 2 + 0.32), 1.15, -0.95]);
-    add(cab, new THREE.BoxGeometry(0.3, 0.05, 0.5), dark, [s * (CW / 2 - 0.08), -0.92, -0.3]);
-    add(cab, new THREE.BoxGeometry(0.03, 0.04, 0.18), chrome, [s * (CW / 2 + 0.01), 0.45, 0.15]);
-    const l = add(cab, new THREE.PlaneGeometry(1.2, 0.375), logoMat, [s * (CW / 2 + 0.003), 0.05, -0.35], [0, s * Math.PI / 2, 0], false);
-    void l;
-  }
+  m.scale.set(CAB.x, CAB.y, CAB.z);
+  m.rotation.y = Math.PI; // Kenney fährt nach +z, wir nach -z
+  m.position.set(0, GROUND_Y, -3.2);
+  // Räder trotz ungleichem Maßstab rund halten
+  for (const w of frontWheels) { w.scale.set(1, CAB.z / CAB.y, 1); w.position.y -= 0.3 * (1 - CAB.z / CAB.y); }
+  root.add(m);
+
+  // Schriftzug vorn auf dem Koffer, über dem Fahrerhaus
+  const logo = textTexture(1024, 256, (c, w, h) => {
+    c.fillStyle = '#d94a3a';
+    c.beginPath(); c.roundRect(8, 8, w - 16, h - 16, 60); c.fill();
+    c.fillStyle = '#ffffff';
+    c.font = '600 92px "Fredoka", system-ui, sans-serif';
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillText('❄ Nordpol-Express', w / 2, h / 2 + 6);
+  });
+  add(root, new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshStandardMaterial({ map: logo, transparent: true }), [0, TRUCK.H - 0.4, -TRUCK.L / 2 - 0.056], [0, Math.PI, 0], false);
+  // Kranz am Kühlergrill
+  const wr = model('wreath');
+  wr.scale.setScalar(1.1);
+  wr.rotation.y = Math.PI;
+  wr.position.set(0, GROUND_Y + 0.62, -6.28);
+  root.add(wr);
+
   // Der Weihnachtsmann am Steuer (nur während der Fahrt sichtbar)
   const driver = makeSanta({ sitting: true });
   driver.group.scale.setScalar(0.72);
-  driver.group.position.set(-0.55, 0.5, -0.05);
+  driver.group.position.set(-0.5, 0.12, -5.25);
   driver.group.rotation.y = Math.PI;
   driver.group.visible = false;
-  cab.add(driver.group);
-  return { cab, driver };
+  root.add(driver.group);
+  return { driver, frontWheels };
 }
 
 // --- Fahrgestell und Räder ------------------------------------------------------------
 function buildChassis(root) {
   const { W, L } = TRUCK;
-  const dark = mat('#24272b', { roughness: 0.7 });
-  add(root, new THREE.BoxGeometry(W + 0.1, 0.2, L), mat('#3a3f46', { roughness: 0.6 }), [0, -0.16, 0]);
-  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(0.14, 0.26, 9.6), dark, [s * 0.45, -0.38, -0.9]);
+  const dark = mat('#4a4658', { roughness: 0.7 });
+  add(root, new THREE.BoxGeometry(W + 0.1, 0.2, L), mat('#5d596e', { roughness: 0.6 }), [0, -0.16, 0]);
+  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(0.14, 0.26, 7.6), dark, [s * 0.45, -0.38, -0.2]);
   // Seitenschutz, Tank
   for (const s of [-1, 1]) {
-    add(root, new THREE.BoxGeometry(0.04, 0.06, 5.6), mat('#9aa3ad', { metalness: 0.6 }), [s * 1.2, -0.5, -1.7]);
-    add(root, new THREE.BoxGeometry(0.04, 0.06, 5.6), mat('#9aa3ad', { metalness: 0.6 }), [s * 1.2, -0.72, -1.7]);
+    add(root, new THREE.BoxGeometry(0.04, 0.06, 3.0), mat('#c9c6db'), [s * 1.2, -0.5, -1.0]);
+    add(root, new THREE.BoxGeometry(0.04, 0.06, 3.0), mat('#c9c6db'), [s * 1.2, -0.72, -1.0]);
   }
-  add(root, new THREE.CylinderGeometry(0.28, 0.28, 1.0, 20), mat('#c8ced4', { metalness: 0.8, roughness: 0.25 }), [-0.95, -0.62, -3.0], [Math.PI / 2, 0, 0]);
+  add(root, new THREE.CylinderGeometry(0.28, 0.28, 1.0, 20), mat('#c9c6db', { roughness: 0.4 }), [-0.95, -0.62, -2.4], [Math.PI / 2, 0, 0]);
   // Heck: Unterfahrschutz, Rückleuchten, Kennzeichen
   add(root, new THREE.BoxGeometry(W - 0.1, 0.12, 0.1), dark, [0, -0.72, L / 2 - 0.1]);
   for (const s of [-1, 1]) add(root, rbox(0.36, 0.14, 0.06, 0.03), new THREE.MeshStandardMaterial({ color: '#a3101a', emissive: '#ff1a1a', emissiveIntensity: 0.7 }), [s * 1.0, -0.4, L / 2 + 0.03]);
@@ -215,31 +196,21 @@ function buildChassis(root) {
   });
   add(root, new THREE.PlaneGeometry(0.52, 0.12), new THREE.MeshStandardMaterial({ map: plate }), [0, -0.42, L / 2 + 0.04], null, false);
 
-  // Räder: vorn unter dem Fahrerhaus, hinten Doppelachse mit Zwillingsreifen
-  const tire = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.3, 28);
-  tire.rotateZ(Math.PI / 2);
-  const rim = new THREE.CylinderGeometry(0.3, 0.3, 0.32, 20);
-  rim.rotateZ(Math.PI / 2);
-  const hub = new THREE.CylinderGeometry(0.09, 0.09, 0.34, 10);
-  hub.rotateZ(Math.PI / 2);
-  const tireM = mat('#141414', { roughness: 0.9 }), rimM = mat('#b9bfc6', { metalness: 0.8, roughness: 0.3 });
+  // Hinterräder: Kenney-LKW-Räder, Doppelachse
   const wheels = [];
-  const axles = [[-L / 2 - 1.65, false], [1.3, true], [2.65, true]];
-  const y = GROUND_Y + WHEEL_R;
-  for (const [z, twin] of axles) for (const s of [-1, 1]) {
-    for (const k of twin ? [0, 1] : [0]) {
-      const w = new THREE.Group();
-      w.position.set(s * (1.0 - k * 0.32), y, z);
-      add(w, tire, tireM, [0, 0, 0]);
-      add(w, rim, rimM, [0, 0, 0]);
-      add(w, hub, dark, [0, 0, 0]);
-      for (let i = 0; i < 6; i++) add(w, new THREE.BoxGeometry(0.33, 0.04, 0.04), dark, [0, Math.cos(i) * 0.2, Math.sin(i) * 0.2]);
-      root.add(w);
-      wheels.push(w);
-    }
+  for (const z of [1.3, 2.65]) for (const sx of [-1, 1]) {
+    const w = model('wheelTruck');
+    w.scale.setScalar(CAB_S);
+    if (sx < 0) w.rotation.y = Math.PI;
+    const g = new THREE.Group();
+    g.position.set(sx * 0.98, GROUND_Y + 0.3 * CAB_S, z);
+    w.position.x = 0;
+    g.add(w);
+    root.add(g);
+    wheels.push(g);
   }
   // Kotflügel über den Hinterrädern
-  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(0.75, 0.05, 2.5), dark, [s * 0.86, -0.08 - 0.06, 1.97]);
+  for (const s of [-1, 1]) add(root, new THREE.BoxGeometry(0.75, 0.05, 2.5), dark, [s * 0.98, -0.08 - 0.06, 1.97]);
   return wheels;
 }
 
@@ -248,7 +219,7 @@ export function createTruck(scene) {
   scene.add(root);
   buildBox(root);
   const doors = buildDoors(root);
-  const { driver } = buildCab(root);
+  const { driver, frontWheels } = buildCab(root);
   const wheels = buildChassis(root);
   let rolled = 0;
   return {
@@ -259,6 +230,8 @@ export function createTruck(scene) {
     roll(dist) {
       rolled += dist;
       for (const w of wheels) w.rotation.x = -rolled / WHEEL_R;
+      // Kenney-Vorderräder liegen im gedrehten Modell: andere Drehrichtung
+      for (const w of frontWheels) w.rotation.x = rolled / (0.3 * CAB.z);
     },
     // zurück an die Rampe
     park() {

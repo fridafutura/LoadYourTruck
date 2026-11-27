@@ -1,7 +1,7 @@
 // Winterlandschaft entlang der Fahrstrecke: Straße, Tannenwald, Dorf, Rentier.
 import * as THREE from 'three';
 import { GROUND_Y } from './truck.js';
-import { makeReindeer } from './santa.js';
+import { model, meshOf } from './assets.js';
 
 const Y = GROUND_Y;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -47,7 +47,7 @@ function buildRoad(pts) {
   g.setIndex(idx);
   g.computeVertexNormals();
   const tex = canvasTex(128, 256, (c, w, h) => {
-    c.fillStyle = '#3d434b'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#6b6880'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * 0.06})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     c.fillStyle = '#e9edf1'; c.fillRect(4, 0, 5, h); c.fillRect(w - 9, 0, 5, h);
     c.fillStyle = '#f2f2ee'; c.fillRect(w / 2 - 3, 0, 6, h * 0.5);
@@ -70,93 +70,90 @@ function distToLine(pts, x, z) {
   return d;
 }
 
+function instanced(key, list) {
+  const src = meshOf(key);
+  const im = new THREE.InstancedMesh(src.geometry, src.material, list.length);
+  list.forEach((t, i) => {
+    q.setFromAxisAngle(v3.set(0, 1, 0), t.r);
+    m4.compose(v3.set(t.x, Y, t.z), q, sc.set(t.s, t.s, t.s));
+    im.setMatrixAt(i, m4);
+  });
+  im.castShadow = true;
+  im.receiveShadow = true;
+  return im;
+}
+
 function buildForest(pts, group) {
-  const trees = [];
   const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
   const minX = Math.min(...xs) - 45, maxX = Math.max(...xs) + 45, minZ = Math.min(...zs) - 30, maxZ = Math.max(...zs) + 10;
   const coarse = pts.filter((_, i) => i % 2 === 0);
-  for (let i = 0; i < 900 && trees.length < 260; i++) {
+  const kinds = { tree: [], treeSnowA: [], treeSnowB: [], treeSnowC: [], rocksM: [], rocksS: [], snowPile: [] };
+  const keys = ['tree', 'treeSnowA', 'treeSnowB', 'treeSnowC', 'treeSnowA', 'treeSnowB'];
+  for (let i = 0; i < 1200; i++) {
     const x = rnd(minX, maxX), z = rnd(minZ, maxZ);
     const d = distToLine(coarse, x, z);
-    if (d < 7 || d > 45) continue;
+    if (d < 6.5 || d > 45) continue;
     if (z > 8 && Math.abs(x) < 12) continue; // nicht auf den Hof
-    trees.push({ x, z, s: rnd(0.8, 1.8) });
+    const roll = Math.random();
+    if (roll < 0.06) kinds.rocksM.push({ x, z, s: rnd(1.4, 2.4), r: rnd(0, 6) });
+    else if (roll < 0.1) kinds.rocksS.push({ x, z, s: rnd(1.5, 2.5), r: rnd(0, 6) });
+    else if (roll < 0.16 && d < 14) kinds.snowPile.push({ x, z, s: rnd(2, 4), r: rnd(0, 6) });
+    else kinds[keys[Math.floor(Math.random() * keys.length)]].push({ x, z, s: rnd(2.2, 3.8), r: rnd(0, 6) });
   }
-  const green = new THREE.MeshStandardMaterial({ color: '#244f33', roughness: 0.9, flatShading: true });
-  const snowM = new THREE.MeshStandardMaterial({ color: '#f3f6fa', roughness: 1, flatShading: true });
-  const trunkM = new THREE.MeshStandardMaterial({ color: '#4a3220', roughness: 1 });
-  const parts = [
-    [new THREE.ConeGeometry(1.4, 2.6, 8), green, 1.9],
-    [new THREE.ConeGeometry(1.05, 2.2, 8), green, 3.3],
-    [new THREE.ConeGeometry(0.7, 1.8, 8), green, 4.5],
-    [new THREE.ConeGeometry(0.42, 0.8, 8), snowM, 5.15],
-    [new THREE.CylinderGeometry(0.2, 0.25, 1.2, 6), trunkM, 0.6],
-  ];
-  for (const [geo, material, y] of parts) {
-    const im = new THREE.InstancedMesh(geo, material, trees.length);
-    trees.forEach((t, i) => {
-      q.setFromAxisAngle(v3.set(0, 1, 0), t.x * 7.3);
-      m4.compose(v3.set(t.x, Y + y * t.s, t.z), q, sc.set(t.s, t.s, t.s));
-      im.setMatrixAt(i, m4);
-    });
-    im.castShadow = true;
-    group.add(im);
-  }
-  // Schneehauben auf den unteren Ästen
-  const caps = new THREE.InstancedMesh(new THREE.ConeGeometry(1.0, 0.5, 8), snowM, trees.length);
-  trees.forEach((t, i) => { m4.compose(v3.set(t.x, Y + 2.95 * t.s, t.z), q.identity(), sc.set(t.s, t.s, t.s)); caps.setMatrixAt(i, m4); });
-  group.add(caps);
+  for (const [k, list] of Object.entries(kinds)) if (list.length) group.add(instanced(k, list));
 }
 
-function house(group, x, z, rot, color) {
+// Blockhütte aus Kenney-Bauteilen: 2 × 2 Felder, Satteldach mit First in z-Richtung
+const CABIN_S = 2.6;
+function cabin(group, x, z, rot, seed) {
   const h = new THREE.Group();
-  const w = rnd(4.5, 6.5), d = rnd(4.5, 5.5), ht = rnd(2.8, 3.6);
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(w, ht, d), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
-  walls.position.y = ht / 2;
-  walls.castShadow = walls.receiveShadow = true;
-  h.add(walls);
-  const roofShape = new THREE.Shape();
-  roofShape.moveTo(-w / 2 - 0.4, 0); roofShape.lineTo(w / 2 + 0.4, 0); roofShape.lineTo(0, 2.2); roofShape.closePath();
-  const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: d + 0.6, bevelEnabled: false });
-  roofGeo.translate(0, 0, -(d + 0.6) / 2);
-  const roof = new THREE.Mesh(roofGeo, new THREE.MeshStandardMaterial({ color: '#f1f4f8', roughness: 1 }));
-  roof.position.y = ht;
-  roof.castShadow = true;
-  h.add(roof);
-  const win = new THREE.MeshStandardMaterial({ color: '#ffd98a', emissive: '#ffb84a', emissiveIntensity: 1.2 });
-  for (const sx of [-w / 4, w / 4]) {
-    const wm = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), win);
-    wm.position.set(sx, ht * 0.55, d / 2 + 0.01);
-    h.add(wm);
-  }
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.8), new THREE.MeshStandardMaterial({ color: '#5a3522' }));
-  door.position.set(0, 0.9, d / 2 + 0.01);
-  h.add(door);
-  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.4, 0.5), new THREE.MeshStandardMaterial({ color: '#8c3d2e' }));
-  chimney.position.set(w / 4, ht + 1.5, 0);
-  h.add(chimney);
+  const put = (key, cx, cz, theta, y = 0, flip = false) => {
+    const m = model(key);
+    m.position.set(cx, y, cz);
+    m.rotation.y = theta;
+    if (flip) m.scale.x = -1;
+    h.add(m);
+  };
+  const cells = [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]];
+  // Wände: vorn (+z) Tür und Fenster, sonst Fenster/Wand gemischt
+  put('cabinDoorway', 0.5, 0.5, 0); put('cabinDoor', 0.5, 0.5, 0);
+  put(seed % 2 ? 'cabinWindowA' : 'cabinWallWreath', -0.5, 0.5, 0);
+  put('cabinWindowB', -0.5, -0.5, Math.PI); put('cabinWall', 0.5, -0.5, Math.PI);
+  put('cabinWindowA', 0.5, -0.5, Math.PI / 2); put('cabinWall', 0.5, 0.5, Math.PI / 2);
+  put('cabinWall', -0.5, -0.5, -Math.PI / 2); put('cabinWindowA', -0.5, 0.5, -Math.PI / 2);
+  // Ecken
+  put('cabinCorner', -0.5, 0.5, 0); put('cabinCorner', 0.5, 0.5, Math.PI / 2);
+  put('cabinCorner', 0.5, -0.5, Math.PI); put('cabinCorner', -0.5, -0.5, -Math.PI / 2);
+  // Dach
+  for (const [cx, cz] of cells) put(cx > 0 && cz < 0 ? 'cabinRoofChimney' : 'cabinRoof', cx, cz, cx > 0 ? 0 : Math.PI, 1);
+  // Giebel vorn und hinten
+  put('cabinWallRoof', 0.5, 0.5, 0, 1); put('cabinWallRoof', -0.5, 0.5, 0, 1, true);
+  put('cabinWallRoof', -0.5, -0.5, Math.PI, 1); put('cabinWallRoof', 0.5, -0.5, Math.PI, 1, true);
+  h.scale.setScalar(CABIN_S);
   h.position.set(x, Y, z);
   h.rotation.y = rot;
   group.add(h);
 }
 
-function villageTree(group, x, z) {
+// Kenney-Rentier mit kleiner Lauf-Animation (das Modell hat kein Skelett: wir lassen es wippen)
+function makeKenneyReindeer() {
   const g = new THREE.Group();
-  const cone = new THREE.Mesh(new THREE.ConeGeometry(1.8, 5, 10), new THREE.MeshStandardMaterial({ color: '#2a6b3c', roughness: 0.9, flatShading: true }));
-  cone.position.y = 3;
-  g.add(cone);
-  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.35), new THREE.MeshStandardMaterial({ color: '#ffd84a', emissive: '#ffc81a', emissiveIntensity: 1.5 }));
-  star.position.y = 5.7;
-  g.add(star);
-  const cols = ['#ff5a4f', '#ffd25a', '#7fd3ff', '#9cff8a'];
-  for (let i = 0; i < 40; i++) {
-    const t = i / 40, a = i * 2.4, r = 1.7 * (1 - t) + 0.1;
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: cols[i % 4] }));
-    b.position.set(Math.cos(a) * r, 0.6 + t * 4.8, Math.sin(a) * r);
-    g.add(b);
-  }
-  g.position.set(x, Y, z);
-  group.add(g);
+  const m = model('reindeer');
+  m.scale.setScalar(1.6);
+  m.rotation.y = -Math.PI / 2; // Kopf zeigt entlang +x der Gruppe
+  g.add(m);
+  let lookY = 0;
+  return {
+    group: g,
+    walk(t, speed) {
+      m.position.y = Math.abs(Math.sin(t * 8)) * 0.08 * speed;
+      m.rotation.z = Math.sin(t * 8) * 0.04 * speed;
+    },
+    look(on) {
+      lookY += ((on ? -0.9 : 0) - lookY) * 0.1;
+      m.rotation.y = -Math.PI / 2 - lookY;
+    },
+  };
 }
 
 export function createWorld(scene) {
@@ -175,17 +172,33 @@ export function createWorld(scene) {
       // Dorf rund um den Haltepunkt
       const end = S[S.length - 1];
       const fx = -Math.sin(end.th), fz = -Math.cos(end.th), rx = Math.cos(end.th), rz = -Math.sin(end.th);
-      const colors = ['#c9a27a', '#b8504a', '#e2d6bf', '#6f8fa8', '#d9b56a', '#9a6b4b'];
+      const at = (along, off) => [end.x + fx * along + rx * off, end.z + fz * along + rz * off];
       let k = 0;
-      for (const along of [-18, -6, 8, 22, 36]) for (const side of [-1, 1]) {
-        if ((along === 8 && side === 1)) continue;
-        const off = side * rnd(11, 14);
-        house(group, end.x + fx * along + rx * off, end.z + fz * along + rz * off, end.th + (side > 0 ? -Math.PI / 2 : Math.PI / 2), colors[k++ % colors.length]);
+      for (const along of [-20, -6, 22, 36]) for (const side of [-1, 1]) {
+        const [hx, hz] = at(along, side * rnd(11, 13));
+        // Haustür zur Straße
+        cabin(group, hx, hz, end.th + (side > 0 ? Math.PI / 2 : -Math.PI / 2), k++);
       }
-      villageTree(group, end.x + fx * 10 + rx * 9, end.z + fz * 10 + rz * 9);
+      const place = (key, along, off, s, r = 0) => {
+        const m = model(key);
+        const [px, pz] = at(along, off);
+        m.position.set(px, Y, pz);
+        m.scale.setScalar(s);
+        m.rotation.y = end.th + r;
+        group.add(m);
+        return m;
+      };
+      // Dorfplatz: geschmückter Baum, Schneemann, Bänke, Geschenke
+      place('treeDecorated', 9, 10, 3.2);
+      place('snowman', 4, 8, 1.7, -0.6);
+      place('bench', 12, 7.5, 1.8, Math.PI / 2);
+      place('presentACube', 7.6, 8.6, 1.6, 0.3);
+      place('presentBRound', 8.4, 11.6, 1.6);
+      // Laternen am Straßenrand
+      for (let a = -30; a <= 40; a += 10) for (const side of [-1, 1]) place('lantern', a + (side > 0 ? 5 : 0), side * 4.8, 1.7);
 
       // Rentier: kommt von links und läuft vor dem LKW über die Straße
-      reindeer = makeReindeer();
+      reindeer = makeKenneyReindeer();
       group.add(reindeer.group);
       const ahead = 6.5;
       rd = {

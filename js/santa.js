@@ -2,25 +2,40 @@
 // Maße in Metern, Ursprung zwischen den Füßen (stehend) bzw. auf der Sitzfläche (sitzend).
 import * as THREE from 'three';
 
+// Farben aus der Kenney-Palette: kräftig, leicht pastellig, Schatten ins Violette
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0, flatShading: true, ...o });
 const M = {
-  coat: new THREE.MeshStandardMaterial({ color: '#b3121c', roughness: 0.75 }),
-  fur: new THREE.MeshStandardMaterial({ color: '#f6f2ea', roughness: 1 }),
-  skin: new THREE.MeshStandardMaterial({ color: '#f1c3a1', roughness: 0.65 }),
-  cheek: new THREE.MeshStandardMaterial({ color: '#e9958a', roughness: 0.7 }),
-  boot: new THREE.MeshStandardMaterial({ color: '#17120f', roughness: 0.35, metalness: 0.1 }),
-  belt: new THREE.MeshStandardMaterial({ color: '#1a1412', roughness: 0.3, metalness: 0.2 }),
-  gold: new THREE.MeshStandardMaterial({ color: '#d9a92b', roughness: 0.25, metalness: 0.9 }),
-  eyeW: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 }),
-  eye: new THREE.MeshStandardMaterial({ color: '#2a2320', roughness: 0.2 }),
-  glove: new THREE.MeshStandardMaterial({ color: '#1f3b2a', roughness: 0.8 }),
+  coat: std('#e04f3f'),
+  fur: std('#f4f2fa'),
+  skin: std('#f6c9a5'),
+  cheek: std('#f0938a'),
+  boot: std('#3d3a4b'),
+  belt: std('#3d3a4b'),
+  gold: std('#f7c04a'),
+  eyeW: std('#ffffff'),
+  eye: std('#2e2b3a'),
+  glove: std('#3f8f6a'),
 };
 
 function mesh(geo, mat, parent, pos = [0, 0, 0], scale = [1, 1, 1], rot = [0, 0, 0]) {
-  const m = new THREE.Mesh(geo, mat);
+  const m = new THREE.Mesh(lowPoly(geo), mat);
   m.position.set(...pos); m.scale.set(...scale); m.rotation.set(...rot);
   m.castShadow = true;
   parent.add(m);
   return m;
+}
+
+// Kenney-Modelle sind bewusst grob facettiert: Rundformen mit weniger Segmenten neu bauen
+function lowPoly(g) {
+  const p = g.parameters || {};
+  const cap = (n, lo) => Math.max(lo, Math.round(n * 0.45));
+  switch (g.type) {
+    case 'SphereGeometry': return new THREE.SphereGeometry(p.radius, cap(p.widthSegments, 8), cap(p.heightSegments, 6));
+    case 'CylinderGeometry': return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, cap(p.radialSegments, 8), 1, p.openEnded);
+    case 'TorusGeometry': return new THREE.TorusGeometry(p.radius, p.tube, cap(p.radialSegments, 5), cap(p.tubularSegments, 10), p.arc);
+    case 'CapsuleGeometry': return new THREE.CapsuleGeometry(p.radius, p.length, 2, 8);
+    default: return g;
+  }
 }
 
 // Mantel als Drehkörper: weit unten, Bauch, schmale Schultern
@@ -29,12 +44,12 @@ function coatGeometry() {
     [0.0, 0.0], [0.43, 0.0], [0.45, 0.06], [0.44, 0.2], [0.45, 0.33], [0.44, 0.45],
     [0.4, 0.6], [0.33, 0.72], [0.22, 0.8], [0.12, 0.84], [0.0, 0.85],
   ].map(([x, y]) => new THREE.Vector2(x, y));
-  return new THREE.LatheGeometry(pts, 28);
+  return new THREE.LatheGeometry(pts, 12);
 }
 
 // Zipfelmütze: Kegel, dessen Spitze nach hinten-seitlich hängt
 function hatGeometry() {
-  const g = new THREE.ConeGeometry(0.2, 0.55, 24, 10, true);
+  const g = new THREE.ConeGeometry(0.2, 0.55, 10, 6, true);
   g.translate(0, 0.275, 0);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {

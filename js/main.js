@@ -4,6 +4,7 @@ import { createScene, viewPose, makeGhost, TRUCK } from './scene.js';
 import { createCargo } from './cargo.js';
 import { createDrive, PAYLOAD, fmt } from './drive.js';
 import { audio } from './audio.js';
+import { loadModels } from './assets.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -11,6 +12,7 @@ const canvas = $('#view');
 const STORE = 'lyt-load-v1';
 const DT = 1 / 60;
 
+await loadModels((f) => { $('.loading-word').textContent = `LKW wird bereitgestellt … ${Math.round(f * 100)} %`; });
 const { renderer, scene, camera, snow, truck, santa, world, followSun } = createScene(canvas);
 const cargo = await createCargo(truck.root);
 const drive = createDrive(cargo, truck, {
