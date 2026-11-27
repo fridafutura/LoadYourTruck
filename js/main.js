@@ -224,6 +224,7 @@ function endDrag() {
   } else {
     cargo.dropAt(p, { x: place.x, y: place.y + 0.01, z: place.z }, rot);
     setTimeout(() => audio.thud(p.good.mass), 120);
+    praise();
     select(p);
   }
   changed();
@@ -294,7 +295,7 @@ selbar.addEventListener('click', (e) => {
     if (p.matte && without.length) {
       toast('Matte drunter: Reibwert 0,35 → 0,6.', {
         label: `Alle ${without.length} anderen auch`,
-        fn: () => { without.forEach((q) => cargo.setMatte(q, true)); select(selected); changed(); say('Alles schön rutschfest!'); },
+        fn: () => { without.forEach((q) => cargo.setMatte(q, true)); select(selected); changed(); say('Schlau, Wichtel! Alles schön rutschfest.'); },
       });
     } else if (p.matte) toast('Matte drunter: Reibwert 0,35 → 0,6.');
   }
@@ -372,7 +373,7 @@ function randomLoad() {
     }
   }
   changed();
-  say('Die Wichtel haben schon mal geladen. Hält das?');
+  say('Die anderen Wichtel haben schon mal angefangen. Hält das wohl?');
 }
 
 // --- Anzeige -----------------------------------------------------------------
@@ -407,6 +408,13 @@ function toast(msg, action, santaSays = false) {
   toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 2800);
 }
 const say = (msg) => toast(msg, null, true);
+// der Weihnachtsmann lobt ab und zu – nicht bei jeder Palette
+const PRAISE = ['Prima, Wichtel!', 'Passt wie angegossen!', 'Ho ho, schön eng gestellt!', 'Du bist mein bester Wichtel!', 'Sehr ordentlich!'];
+let placed = 0;
+function praise() {
+  placed++;
+  if (placed === 1 || placed % 5 === 0) say(PRAISE[Math.floor(Math.random() * PRAISE.length)]);
+}
 
 let saveTimer = 0;
 function changed() {
@@ -458,7 +466,7 @@ function showReport(items) {
   audio.duck(false);
   const bad = items.filter((i) => i.kind === 'bad').length;
   const warn = items.filter((i) => i.kind === 'warn').length;
-  $('.report .title').textContent = bad ? 'Oh je, da hat’s gerumpelt' : warn ? 'Angekommen – mit etwas Gewackel' : 'Ho ho ho – alles heil!';
+  $('.report .title').textContent = bad ? 'Oh je, Wichtel … da hat’s gerumpelt' : warn ? 'Angekommen – mit etwas Gewackel' : 'Ho ho ho – danke, Wichtel! Alles heil.';
   if (!bad && !warn) { audio.fanfare(); santa.cheer(); } else if (bad) audio.ohno();
   $('.report .summary').textContent = `${cargo.pallets.length} Paletten, ${fmt(cargo.pallets.reduce((s, p) => s + p.good.mass, 0))} kg · Fahrstil „${MODES[mode].label}“.`;
   $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
@@ -513,7 +521,7 @@ function takePhoto() {
   g.textBaseline = 'middle';
   const mass = cargo.pallets.reduce((s, p) => s + p.good.mass, 0);
   const date = new Date().toLocaleDateString('de-DE');
-  g.fillText(`❄ LoadYourTruck · ${cargo.pallets.length} Paletten · ${fmt(mass)} kg · ${date}`, band * 0.4, src.height + band / 2);
+  g.fillText(`❄ Von Wichtelhand geladen · ${cargo.pallets.length} Paletten · ${fmt(mass)} kg · ${date}`, band * 0.4, src.height + band / 2);
   c.toBlob((b) => {
     photoBlob = b;
     photoDlg.querySelector('img').src = URL.createObjectURL(b);
@@ -586,7 +594,7 @@ requestAnimationFrame(frame);
 let seen = false;
 try { seen = localStorage.getItem('lyt-help-seen') === '1'; localStorage.setItem('lyt-help-seen', '1'); } catch { /* egal */ }
 if (!seen) helpDlg.showModal();
-else setTimeout(() => say('Ho ho ho! Hilfst du mir beim Beladen?'), 600);
+else setTimeout(() => say('Ho ho ho, da bist du ja, mein Wichtel! Hilfst du mir beim Beladen?'), 600);
 
 // für Tests
 window.__lyt = {

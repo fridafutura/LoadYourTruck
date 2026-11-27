@@ -1,6 +1,6 @@
 # LoadYourTruck
 
-Heiligabend naht, und der Weihnachtsmann fährt dieses Jahr Truck. Hilf ihm, Paletten mit Winter- und
+Du bist Wichtel: Heiligabend naht, der Weihnachtsmann fährt dieses Jahr Truck, und du hilfst ihm, Paletten mit Winter- und
 Weihnachtsware zu laden – dann losfahren und sehen, ob alles heil am Nordpol ankommt.
 Ein Spielzeug fürs Telefon: keine Punkte, keine Level, kein Zeitdruck. Die Fahrt selbst ist der Test.
 
