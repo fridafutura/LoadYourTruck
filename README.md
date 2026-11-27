@@ -1,33 +1,43 @@
 # LoadYourTruck
 
-Paletten mit Winter- und Weihnachtsware in einen LKW laden, losfahren und sehen, was passiert.
-Ein Spielzeug für das Telefon, angelehnt an das Prinzip „ausprobieren statt Punkte sammeln“:
-Es gibt keine Level. Die Fahrt selbst ist der Test.
+Heiligabend naht, und der Weihnachtsmann fährt dieses Jahr Truck. Hilf ihm, Paletten mit Winter- und
+Weihnachtsware zu laden – dann losfahren und sehen, ob alles heil am Nordpol ankommt.
+Ein Spielzeug fürs Telefon: keine Punkte, keine Level, kein Zeitdruck. Die Fahrt selbst ist der Test.
 
 ## Spielprinzip
 
 - **Laden:** Ware aus der Leiste nach oben in den Laderaum ziehen (oder antippen: nächster freier Platz).
-  Auf eine andere Palette ziehen stapelt sie.
-- **Palette antippen:** drehen, Antirutschmatte, Spanngurte, entfernen.
-- **Losfahren:** Anfahren (0,5 g nach hinten), Links- und Rechtskurve (je 0,5 g seitlich),
-  Vollbremsung (0,8 g nach vorn). Das sind die Prüfwerte der EN 12195-1.
-- **Abfahrtsbericht:** Bruch, umgekippt, verrutscht, gegen die Tür gedrückt, überstapelt, überladen,
+  Paletten rasten an Wänden und Nachbarn ein. Auf eine andere Palette ziehen stapelt sie.
+- **Palette antippen:** drehen, Antirutschmatte (auf Wunsch gleich für alle), Spanngurte, entfernen.
+- **Losfahren:** Anfahren, Links- und Rechtskurve, ein Rentier auf der Fahrbahn (Vollbremsung).
+- **Fahrstil:** *Gemütlich* (Standard: 0,25 g / 0,3 g / 0,5 g) oder *Nach Norm* (Prüfwerte der EN 12195-1:
+  0,5 g / 0,5 g / 0,8 g).
+- **Abfahrtsbericht:** gescheppert, umgekippt, verrutscht, gegen die Tür gedrückt, überstapelt, überladen,
   Schwerpunkt. Danach: Foto teilen oder zurück an die Rampe und verbessern.
+- **Musik:** „Jingle Bells“ (1857, gemeinfrei) als Glocken und Spieluhr, dazu Geräusche – alles live per
+  WebAudio erzeugt, ohne Audiodateien. Abschaltbar mit ♪.
 
 ## Ware
 
 | Ware | kg | Höhe | Besonderheit |
 |---|---|---|---|
-| Christbaumkugeln | 190 | 1,35 m | Glas, nicht überstapelbar |
+| Geschenke | 140 | 1,60 m | leicht, verträgt 150 kg |
+| Christbaumkugeln (Gitterbox) | 190 | 1,35 m | Glas, nicht überstapelbar |
 | Nordmanntannen | 420 | 2,05 m | kippt gern, nicht überstapelbar |
-| Streusalz | 1.025 | 0,95 m | schwer, verträgt 1.100 kg Auflast |
-| Lebkuchen | 330 | 1,50 m | verträgt 400 kg |
-| Glühwein | 760 | 1,15 m | Glas, verträgt 500 kg |
-| Lichterketten | 165 | 1,70 m | verträgt 200 kg |
+| Streusalz (Säcke) | 1.025 | 0,95 m | sehr schwer, verträgt 1.100 kg |
+| Lebkuchendosen | 330 | 1,50 m | verträgt 400 kg |
+| Glühwein (Kisten) | 760 | 1,15 m | Glas, verträgt 500 kg |
+| Lichterketten | 165 | 1,70 m | verträgt 200 kg, leuchtet |
 | Holzschlitten | 230 | 1,00 m | nicht überstapelbar |
-| Kerzen | 390 | 1,45 m | verträgt 300 kg |
+| Stumpenkerzen | 390 | 1,20 m | verträgt 300 kg |
+| Heu für die Rentiere | 480 | 1,05 m | verträgt 600 kg |
 
 Laderaum: Wechselbrücke ca. 7,30 × 2,46 × 2,65 m, 18 Europaletten-Stellplätze, 9.000 kg Nutzlast.
+
+## Veröffentlichen (Vercel)
+
+Statische Seite ohne Build. In Vercel das Repository importieren, Framework „Other“, kein Build-Befehl,
+Ausgabeverzeichnis = Projektwurzel. `.vercelignore` lässt die Tests weg.
 
 ## Vereinfachungen (bewusst)
 
@@ -44,7 +54,9 @@ Jeder statische Webserver genügt (z. B. GitHub Pages).
 
 ```
 js/goods.js   Warenkatalog und Symbole
-js/scene.js   Laderaum, Licht, Schnee, Kamera, Palettenmodelle
+js/looks.js   3D-Optik je Ware
+js/audio.js   Musik und Geräusche (WebAudio)
+js/scene.js   Laderaum, Weihnachtsmann, Licht, Schnee, Kamera, Paletten
 js/cargo.js   Physik und Palettenverwaltung
 js/drive.js   Probefahrt und Auswertung
 js/main.js    Bedienung, Platzierung, Oberfläche

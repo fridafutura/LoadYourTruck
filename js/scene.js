@@ -1,7 +1,8 @@
 // Three.js-Szene: Laderaum, Licht, Schnee, Kamera-Ansichten, Palettenmodelle.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALLET, iconSVG } from './goods.js';
+import { PALLET } from './goods.js';
+import { buildLoad } from './looks.js';
 
 // Innenmaße Wechselbrücke (Näherung): 7,30 × 2,46 × 2,65 m
 export const TRUCK = { W: 2.46, L: 7.3, H: 2.65 };
@@ -34,10 +35,11 @@ export function createScene(canvas) {
   scene.add(sun, sun.target);
 
   buildTruck(scene);
+  const santa = buildSanta(scene);
   const snow = buildSnow(scene);
   const doors = buildDoors(scene);
 
-  return { renderer, scene, camera, snow, doors };
+  return { renderer, scene, camera, snow, doors, santa };
 }
 
 function plankTexture() {
@@ -131,6 +133,29 @@ function buildTruck(scene) {
   );
   cab.position.set(0, 0.9, -L / 2 - 1.35);
   scene.add(cab);
+  // Rentiergeweih und rote Nase – der Truck gehört schließlich dem Weihnachtsmann
+  const antlerMat = new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 0.8 });
+  for (const sx of [-1, 1]) {
+    const ant = new THREE.Group();
+    const seg = (len, rx, rz, x, y) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, len, 6), antlerMat);
+      m.position.set(x, y + len / 2, 0);
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y, 0);
+      m.position.set(0, len / 2, 0);
+      pivot.rotation.set(rx, 0, rz);
+      pivot.add(m);
+      ant.add(pivot);
+    };
+    seg(0.7, 0, -sx * 0.35, 0, 0);
+    seg(0.35, 0, -sx * 1.1, sx * 0.12, 0.28);
+    seg(0.32, 0, sx * 0.15, sx * 0.2, 0.5);
+    ant.position.set(sx * 0.6, 2.1, -L / 2 - 1.2);
+    scene.add(ant);
+  }
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshStandardMaterial({ color: '#ff2a2a', emissive: '#ff1a1a', emissiveIntensity: 0.8, roughness: 0.3 }));
+  nose.position.set(0, 1.0, -L / 2 - 2.32);
+  scene.add(nose);
 
   // Hof mit Schnee und Rampe
   const ground = new THREE.Mesh(
@@ -154,6 +179,59 @@ function buildTruck(scene) {
   );
   stripe.position.set(0, -0.02, L / 2 + 0.3);
   scene.add(stripe);
+}
+
+// Der Weihnachtsmann steht an der Rampe und schaut beim Laden zu
+function buildSanta(scene) {
+  const red = new THREE.MeshStandardMaterial({ color: '#c41e2a', roughness: 0.6 });
+  const white = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9 });
+  const skin = new THREE.MeshStandardMaterial({ color: '#f0c3a0', roughness: 0.7 });
+  const black = new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.5 });
+  const gold = new THREE.MeshStandardMaterial({ color: '#e0b12e', metalness: 0.8, roughness: 0.3 });
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, sx = 1, sy = 1, sz = 1) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true;
+    g.add(m); return m;
+  };
+  // Beine und Stiefel
+  for (const x of [-0.13, 0.13]) {
+    add(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 10), red, x, 0.35, 0);
+    add(new THREE.BoxGeometry(0.2, 0.12, 0.3), black, x, 0.06, 0.04);
+  }
+  add(new THREE.SphereGeometry(0.4, 18, 14), red, 0, 0.92, 0, 1, 1.05, 0.9); // Bauch
+  add(new THREE.CylinderGeometry(0.39, 0.39, 0.1, 18), black, 0, 0.82, 0, 1, 1, 0.92); // Gürtel
+  add(new THREE.BoxGeometry(0.14, 0.12, 0.04), gold, 0, 0.82, 0.37);
+  add(new THREE.SphereGeometry(0.2, 16, 12), skin, 0, 1.48, 0); // Kopf
+  add(new THREE.SphereGeometry(0.2, 16, 12), white, 0, 1.36, 0.08, 1.05, 1.15, 0.8); // Bart
+  add(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshStandardMaterial({ color: '#e88a7a' }), 0, 1.48, 0.2); // Nase
+  for (const x of [-0.07, 0.07]) add(new THREE.SphereGeometry(0.025, 8, 6), black, x, 1.55, 0.18);
+  add(new THREE.TorusGeometry(0.19, 0.05, 8, 20), white, 0, 1.6, 0, 1, 1, 1).rotation.x = Math.PI / 2; // Mützenrand
+  const hat = add(new THREE.ConeGeometry(0.19, 0.45, 16), red, 0.04, 1.82, -0.03);
+  hat.rotation.z = -0.35;
+  add(new THREE.SphereGeometry(0.07, 10, 8), white, 0.19, 2.0, -0.05);
+  // Arme: einer winkt
+  const armL = new THREE.Group(); armL.position.set(-0.36, 1.18, 0);
+  const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.5, 10), red); a1.position.y = -0.25; a1.castShadow = true;
+  const h1 = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 8), white); h1.position.y = -0.52;
+  armL.add(a1, h1); armL.rotation.z = -0.3; g.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.36, 1.18, 0);
+  const a2 = a1.clone(); const h2 = h1.clone();
+  armR.add(a2, h2); g.add(armR);
+  g.position.set(-(TRUCK.W / 2 + 0.55), 0, TRUCK.L / 2 + 0.7);
+  g.rotation.y = 0.5;
+  scene.add(g);
+  let wave = 0;
+  return {
+    group: g,
+    cheer() { wave = 2.5; },
+    update(dt, t) {
+      wave = Math.max(0, wave - dt);
+      const amp = wave > 0 ? 1 : 0.15;
+      armR.rotation.z = Math.PI - 0.5 + Math.sin(t * (wave > 0 ? 9 : 2)) * 0.35 * amp;
+      g.position.y = wave > 0 ? Math.abs(Math.sin(t * 9)) * 0.08 : 0;
+    },
+  };
 }
 
 function buildDoors(scene) {
@@ -214,8 +292,8 @@ function buildSnow(scene) {
 // dir: Blickrichtung zur Kamera hin, half: benötigte halbe Breite/Höhe im Bild
 const VIEWS = {
   rampe: { dir: new THREE.Vector3(0, 0.62, 1).normalize(), target: new THREE.Vector3(0, 0.5, -0.2), half: [1.75, 3.0] },
-  oben: { dir: new THREE.Vector3(0, 1, 0.001).normalize(), target: new THREE.Vector3(0, 0, 0), half: [1.55, 3.9] },
-  seite: { dir: new THREE.Vector3(1, 0.55, 0.35).normalize(), target: new THREE.Vector3(0, 0.6, 0), half: [3.4, 1.9] },
+  oben: { dir: new THREE.Vector3(0, 1, 0.18).normalize(), target: new THREE.Vector3(0, 0, 0), half: [1.55, 3.9] },
+  seite: { dir: new THREE.Vector3(1, 0.55, 0.35).normalize(), target: new THREE.Vector3(0, 0.6, -0.4), half: [4.6, 2.2] },
 };
 
 // tv/th: Tangens des halben Öffnungswinkels für den freien Bildbereich (vertikal/horizontal)
@@ -258,56 +336,6 @@ function palletGeometry() {
 const palletMat = new THREE.MeshStandardMaterial({ color: '#c9a274', roughness: 0.9 });
 const matteMat = new THREE.MeshStandardMaterial({ color: '#202326', roughness: 1 });
 const strapMat = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0.6 });
-const texCache = new Map();
-
-function cartonTexture(good) {
-  if (texCache.has(good.id)) return texCache.get(good.id);
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = good.color;
-  g.fillRect(0, 0, 256, 256);
-  // Kartonkanten
-  g.strokeStyle = 'rgba(0,0,0,0.18)';
-  g.lineWidth = 4;
-  for (let i = 1; i < 3; i++) {
-    g.beginPath(); g.moveTo((i * 256) / 3, 0); g.lineTo((i * 256) / 3, 256); g.stroke();
-    g.beginPath(); g.moveTo(0, (i * 256) / 3); g.lineTo(256, (i * 256) / 3); g.stroke();
-  }
-  // Stretchfolien-Glanz
-  const grad = g.createLinearGradient(0, 0, 256, 256);
-  grad.addColorStop(0, 'rgba(255,255,255,0.18)');
-  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
-  grad.addColorStop(1, 'rgba(255,255,255,0.1)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 256, 256);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const light = isLight(good.color);
-  const img = new Image();
-  img.onload = () => {
-    g.fillStyle = light ? 'rgba(0,0,0,0.08)' : 'rgba(255,255,255,0.12)';
-    g.beginPath(); g.arc(128, 128, 70, 0, Math.PI * 2); g.fill();
-    g.drawImage(img, 78, 78, 100, 100);
-    tex.needsUpdate = true;
-  };
-  img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(
-    iconSVG(good.icon, light ? '#3a3a3a' : '#ffffff').replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" '),
-  );
-  texCache.set(good.id, tex);
-  return tex;
-}
-
-function isLight(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = n >> 16, gg = (n >> 8) & 255, b = n & 255;
-  return 0.299 * r + 0.587 * gg + 0.114 * b > 160;
-}
-
-const coneGeo = new THREE.ConeGeometry(0.2, 1, 7);
-const treeMat = new THREE.MeshStandardMaterial({ color: '#2f6b3f', roughness: 0.9, flatShading: true });
-const netMat = new THREE.MeshStandardMaterial({ color: '#e7efe9', roughness: 1, transparent: true, opacity: 0.18 });
-
 // Liefert eine Gruppe, Ursprung = Mitte der Palettenunterseite
 export function makePalletMesh(good) {
   const group = new THREE.Group();
@@ -318,29 +346,7 @@ export function makePalletMesh(good) {
 
   const { w, l } = PALLET;
   const y0 = PALLET.h;
-  if (good.look === 'trees') {
-    // liegende Tannen sind unüblich; hier stehend im Netz, gebündelt
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
-      const cone = new THREE.Mesh(coneGeo, treeMat);
-      const hh = good.h * (0.9 + Math.random() * 0.1);
-      cone.scale.set(0.95, hh, 0.95);
-      cone.position.set((j - 0.5) * 0.36, y0 + hh / 2, (i - 1) * 0.38);
-      cone.castShadow = true;
-      group.add(cone);
-    }
-    const net = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, good.h, l - 0.02), netMat);
-    net.position.y = y0 + good.h / 2;
-    group.add(net);
-  } else {
-    const tex = cartonTexture(good);
-    const side = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
-    const top = new THREE.MeshStandardMaterial({ color: good.color, roughness: 0.75 });
-    const box = new THREE.Mesh(new THREE.BoxGeometry(w - 0.02, good.h, l - 0.02), [side, side, top, top, side, side]);
-    box.position.y = y0 + good.h / 2;
-    box.castShadow = true;
-    box.receiveShadow = true;
-    group.add(box);
-  }
+  buildLoad(good, group);
 
   // Antirutschmatte (unter der Palette) und Spanngurte – per Sichtbarkeit geschaltet
   const matte = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.012, l + 0.04), matteMat);

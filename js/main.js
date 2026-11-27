@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { GOODS, GOODS_BY_ID, PALLET, iconSVG } from './goods.js';
 import { createScene, viewPose, makeGhost, TRUCK } from './scene.js';
 import { createCargo } from './cargo.js';
-import { createDrive, centerOfGravity, PAYLOAD, fmt } from './drive.js';
+import { createDrive, centerOfGravity, PAYLOAD, fmt, MODES } from './drive.js';
+import { audio } from './audio.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -10,9 +11,22 @@ const canvas = $('#view');
 const STORE = 'lyt-load-v1';
 const DT = 1 / 60;
 
-const { renderer, scene, camera, snow, doors } = createScene(canvas);
+const { renderer, scene, camera, snow, doors, santa } = createScene(canvas);
 const cargo = await createCargo(scene);
-const drive = createDrive(cargo, doors);
+const drive = createDrive(cargo, doors, {
+  onPhase(ph) {
+    if (ph.sfx === 'go') audio.sleigh();
+    if (ph.sfx === 'brake') audio.brake();
+  },
+  onBreak() { audio.glass(); },
+  onBump() { audio.bump(); },
+});
+
+// Einstellungen (nur Komfort, darf fehlen)
+const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const setPref = (k, v) => { try { localStorage.setItem(k, v); } catch { /* egal */ } };
+let mode = pref('lyt-mode', 'gemuetlich');
+audio.setMusic(pref('lyt-music', '1') === '1');
 const ghost = makeGhost();
 scene.add(ghost);
 
@@ -91,8 +105,8 @@ function placement(good, x, z, rot, exclude) {
   }
   const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
 
-  // Einrasten an Wänden und Nachbarn (bis 15 cm)
-  const SNAP = 0.15;
+  // Einrasten an Wänden und Nachbarn (bis 22 cm) – lückenlos laden soll leicht sein
+  const SNAP = 0.22;
   const snapAxis = (min, max, cands) => {
     let best = 0, bd = SNAP;
     for (const [edge, isMin] of cands) {
@@ -140,7 +154,7 @@ for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) {
 function freeSlot() {
   for (const s of SLOTS) {
     const f = footprint(s.x, s.z, 0);
-    if (!cargo.pallets.some((q) => { const b = cargo.box(q); return b.bottom < 0.3 && overlap(f, b); })) return s;
+    if (!cargo.pallets.some((q) => { const b = cargo.box(q); return b.bottom < 0.6 && overlap(f, b); })) return s;
   }
   return null;
 }
@@ -148,7 +162,8 @@ function freeSlot() {
 function autoPlace(goodId) {
   const s = freeSlot();
   if (!s) return toast('Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
-  const p = cargo.add(goodId, { x: s.x, y: 0.4, z: s.z, rot: 0 });
+  const p = cargo.add(goodId, { x: s.x, y: 0.15, z: s.z, rot: 0 });
+  setTimeout(() => audio.thud(p.good.mass), 250);
   select(p);
   changed();
 }
@@ -181,6 +196,7 @@ function beginDrag(p, isNew, cx, cy) {
   const tr = p.body.translation();
   drag = { p, isNew, rot: isNew ? 0 : cargo.rotOf(p), from: { x: tr.x, y: tr.y, z: tr.z }, place: null };
   cargo.makeKinematic(p);
+  audio.pick();
   select(null);
   updateDrag(cx, cy);
 }
@@ -207,6 +223,7 @@ function endDrag() {
     else cargo.dropAt(p, from, rot);
   } else {
     cargo.dropAt(p, { x: place.x, y: place.y + 0.01, z: place.z }, rot);
+    setTimeout(() => audio.thud(p.good.mass), 120);
     select(p);
   }
   changed();
@@ -273,6 +290,13 @@ selbar.addEventListener('click', (e) => {
   if (tool === 'matte') {
     cargo.setMatte(p, !p.matte);
     p.body.wakeUp();
+    const without = cargo.pallets.filter((q) => !q.matte && cargo.box(q).bottom < 0.3);
+    if (p.matte && without.length) {
+      toast('Matte drunter: Reibwert 0,35 → 0,6.', {
+        label: `Alle ${without.length} anderen auch`,
+        fn: () => { without.forEach((q) => cargo.setMatte(q, true)); select(selected); changed(); say('Alles schön rutschfest!'); },
+      });
+    } else if (p.matte) toast('Matte drunter: Reibwert 0,35 → 0,6.');
   }
   if (tool === 'strap') cargo.setStrap(p, !p.strap);
   if (tool === 'rotate') {
@@ -295,7 +319,37 @@ document.querySelector('.acts').addEventListener('click', (e) => {
   if (act === 'help') helpDlg.showModal();
   if (act === 'new') { select(null); cargo.clear(); changed(); }
   if (act === 'random') randomLoad();
+  if (act === 'music') {
+    audio.unlock();
+    audio.setMusic(!audio.musicOn);
+    setPref('lyt-music', audio.musicOn ? '1' : '0');
+    syncMusicBtn();
+  }
 });
+function syncMusicBtn() {
+  const b = $('[data-act="music"]');
+  b.setAttribute('aria-pressed', String(audio.musicOn));
+  b.classList.toggle('off', !audio.musicOn);
+}
+syncMusicBtn();
+
+// Fahrstil im Hilfe-Dialog
+const modeBox = $('.modes');
+modeBox.innerHTML = Object.entries(MODES).map(([k, m]) => `<button type="button" data-mode="${k}" aria-pressed="${k === mode}"><b>${m.label}</b><small>${m.hint}</small></button>`).join('');
+modeBox.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-mode]');
+  if (!b) return;
+  mode = b.dataset.mode;
+  setPref('lyt-mode', mode);
+  modeBox.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.mode === mode)));
+  syncModeChip();
+});
+function syncModeChip() { $('.mode-chip').textContent = MODES[mode].label; }
+syncModeChip();
+$('.mode-chip').addEventListener('click', () => helpDlg.showModal());
+
+// Ton erst nach der ersten Berührung (Browser-Regel)
+window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 
 function randomLoad() {
   select(null);
@@ -304,7 +358,8 @@ function randomLoad() {
   for (const s of SLOTS) {
     if (Math.random() < 0.2) continue;
     const id = ids[Math.floor(Math.random() * ids.length)];
-    const jitter = Math.random() < 0.3 ? (Math.random() - 0.3) * 0.2 : 0;
+    // kleine Lücken zum Entdecken, aber nie über die Türkante hinaus
+    const jitter = Math.min(Math.random() < 0.3 ? Math.random() * 0.15 : 0, TRUCK.L / 2 - PALLET.l / 2 - 0.01 - s.z);
     cargo.add(id, { x: s.x, y: 0.01, z: s.z + jitter, rot: 0, matte: Math.random() < 0.3 });
     // gelegentlich etwas obendrauf
     const g = GOODS_BY_ID[id];
@@ -317,7 +372,7 @@ function randomLoad() {
     }
   }
   changed();
-  toast('Zufällige Ladung. Hält die?');
+  say('Die Wichtel haben schon mal geladen. Hält das?');
 }
 
 // --- Anzeige -----------------------------------------------------------------
@@ -336,13 +391,22 @@ function updateStats() {
 }
 
 let toastTimer = 0;
-function toast(msg) {
+function toast(msg, action, santaSays = false) {
   const t = $('.toast');
-  t.textContent = msg;
+  t.classList.toggle('santa', santaSays);
+  t.innerHTML = '';
+  if (santaSays) t.append(Object.assign(document.createElement('span'), { className: 'who', textContent: '🎅' }));
+  t.append(Object.assign(document.createElement('span'), { textContent: msg }));
+  if (action) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: action.label });
+    b.addEventListener('click', () => { action.fn(); t.classList.remove('show'); });
+    t.append(b);
+  }
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => t.classList.remove('show'), action ? 5000 : 2800);
 }
+const say = (msg) => toast(msg, null, true);
 
 let saveTimer = 0;
 function changed() {
@@ -366,8 +430,10 @@ $('.go').addEventListener('click', () => {
   if (drive.active) return;
   select(null);
   preDrive = cargo.snapshot();
-  const r = drive.start();
-  if (!r.ok) { toast(r.reason); return; }
+  const r = drive.start(mode);
+  if (!r.ok) { say(r.reason); return; }
+  audio.hoho();
+  audio.duck(true);
   app.classList.add('driving');
   hud.hidden = false;
   viewBeforeDrive = viewName;
@@ -375,7 +441,9 @@ $('.go').addEventListener('click', () => {
 });
 
 function onDriveFrame(info) {
-  hud.querySelector('.phase').textContent = info.phase.name;
+  hud.querySelector('.phase').textContent = `🎅 ${info.phase.say}`;
+  hud.querySelector('.pname').textContent = info.phase.name;
+  audio.engine(info.phase.name === 'Türen zu' || info.phase.name === 'Stillstand' ? 0.2 : 0.4 + Math.hypot(info.phase.ax, info.phase.az) * info.k);
   const g = Math.hypot(info.phase.ax, info.phase.az) * info.k;
   hud.querySelector('.g').textContent = g > 0.02 ? `${g.toFixed(1).replace('.', ',')} g` : '';
   const arrow = hud.querySelector('.arrow');
@@ -386,11 +454,13 @@ function onDriveFrame(info) {
 function showReport(items) {
   app.classList.remove('driving');
   hud.hidden = true;
+  audio.engine(0);
+  audio.duck(false);
   const bad = items.filter((i) => i.kind === 'bad').length;
   const warn = items.filter((i) => i.kind === 'warn').length;
-  $('.report .title').textContent = bad ? 'Das ging schief' : warn ? 'Angekommen – mit Wackeln' : 'Sauber angekommen';
-  $('.report .summary').textContent = `${cargo.pallets.length} Paletten, ${fmt(cargo.pallets.reduce((s, p) => s + p.good.mass, 0))} kg. `
-    + (bad || warn ? `${bad} Schäden, ${warn} Hinweise.` : '');
+  $('.report .title').textContent = bad ? 'Oh je, da hat’s gerumpelt' : warn ? 'Angekommen – mit etwas Gewackel' : 'Ho ho ho – alles heil!';
+  if (!bad && !warn) { audio.fanfare(); santa.cheer(); } else if (bad) audio.ohno();
+  $('.report .summary').textContent = `${cargo.pallets.length} Paletten, ${fmt(cargo.pallets.reduce((s, p) => s + p.good.mass, 0))} kg · Fahrstil „${MODES[mode].label}“.`;
   $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
   reportDlg.showModal();
 }
@@ -490,6 +560,12 @@ function frame(now) {
   }
   camera.lookAt(camTarget);
   snow.update(dt, now / 1000);
+  santa.update(dt, now / 1000);
+  // Probe-Lichter funkeln
+  const tw = 0.55 + 0.45 * Math.sin(now / 260);
+  for (const p of cargo.pallets) if (p.good.look === 'lights') {
+    for (const c of p.mesh.children) if (c.userData.twinkle) c.material.color.setScalar(tw);
+  }
   renderer.render(scene, camera);
 
   statTimer += dt;
@@ -510,6 +586,7 @@ requestAnimationFrame(frame);
 let seen = false;
 try { seen = localStorage.getItem('lyt-help-seen') === '1'; localStorage.setItem('lyt-help-seen', '1'); } catch { /* egal */ }
 if (!seen) helpDlg.showModal();
+else setTimeout(() => say('Ho ho ho! Hilfst du mir beim Beladen?'), 600);
 
 // für Tests
 window.__lyt = {

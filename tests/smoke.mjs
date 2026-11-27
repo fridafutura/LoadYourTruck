@@ -66,7 +66,7 @@ if (mode === 'basic') {
   await page.click('.go');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/s5-driving.png` });
-  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/s6-report.png` });
   console.log(await page.locator('.incidents').innerText());
@@ -78,9 +78,13 @@ if (mode === 'basic') {
 if (mode === 'random') {
   await page.click('[data-act="random"]');
   await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${OUT}/r1.png` });
+  const fps = await page.evaluate(() => new Promise((res) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 2000) requestAnimationFrame(f); else res(n / 2); }; requestAnimationFrame(f); }));
   await page.click('.go');
-  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  await page.waitForTimeout(1500);
+  console.log('Fahrt läuft:', await page.evaluate(() => window.__lyt.drive.active), 'toast:', await page.locator('.toast').innerText());
+  console.log('fps (Software-Rendering):', fps, 'Paletten:', await page.evaluate(() => window.__lyt.cargo.pallets.length));
+  await page.screenshot({ path: `${OUT}/r1.png` });
+  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
   await page.screenshot({ path: `${OUT}/r2.png` });
   console.log(await page.locator('.incidents').innerText());
 }
@@ -107,13 +111,31 @@ if (mode === 'tools') {
   console.log(JSON.stringify(await page.evaluate(() => window.__lyt.cargo.snapshot())));
   await page.screenshot({ path: `${OUT}/t1.png` });
 }
+if (mode === 'looks') {
+  const ids = ['geschenke', 'kugeln', 'tannen', 'salz', 'lebkuchen', 'gluehwein', 'lichter', 'schlitten', 'kerzen', 'heu'];
+  await page.evaluate((ids) => ids.forEach((id) => window.__lyt.autoPlace(id)), ids);
+  await page.waitForTimeout(2000);
+  await page.mouse.click(5, 300);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/l1-rampe.png` });
+  await page.click('[data-view="seite"]');
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/l2-seite.png` });
+  await page.click('.go');
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: `${OUT}/l3-fahrt.png` });
+  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/l4-bericht.png` });
+  console.log(await page.locator('.incidents').innerText());
+}
 if (mode === 'eval') {
   // Szenario per Skript: argv[3] = JSON-Liste
   const list = JSON.parse(process.argv[3]);
   await page.evaluate((l) => { window.__dbg = 1; window.__lyt.cargo.restore(l); }, list);
   await page.waitForTimeout(2000);
   await page.click('.go');
-  await page.waitForSelector('dialog.report[open]', { timeout: 30000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
   console.log(await page.locator('.incidents').innerText());
   await page.screenshot({ path: `${OUT}/e1.png` });
 }

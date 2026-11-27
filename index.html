@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="theme-color" content="#0e1828">
   <title>LoadYourTruck</title>
-  <meta name="description" content="Paletten mit Winter- und Weihnachtsware in den LKW laden, losfahren und sehen, was passiert.">
+  <meta name="description" content="Hilf dem Weihnachtsmann, seinen LKW mit Winter- und Weihnachtsware zu beladen – dann losfahren und sehen, ob alles heil ankommt.">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
     {
@@ -27,9 +27,11 @@
         <button type="button" class="word" data-act="new">Neu</button>
         <button type="button" class="word" data-act="random">Zufall</button>
         <button type="button" class="word" data-act="help">Hilfe</button>
+        <button type="button" class="word note" data-act="music" aria-label="Musik" title="Musik" aria-pressed="true">♪</button>
       </nav>
     </header>
 
+    <button type="button" class="mode-chip" title="Fahrstil"></button>
     <div class="views" role="group" aria-label="Blickwinkel">
       <button type="button" data-view="rampe" aria-pressed="true">Rampe</button>
       <button type="button" data-view="oben" aria-pressed="false">Oben</button>
@@ -38,7 +40,7 @@
 
     <div class="drive-hud" aria-live="polite" hidden>
       <div class="phase"></div>
-      <div class="force"><span class="arrow">↑</span><span class="g"></span></div>
+      <div class="force"><span class="pname"></span><span class="arrow">↑</span><span class="g"></span></div>
     </div>
 
     <div class="toast" role="status" aria-live="polite"></div>
@@ -74,21 +76,23 @@
 
       <div class="tray" aria-label="Ware"></div>
 
-      <button type="button" class="go" data-act="drive">Losfahren</button>
+      <button type="button" class="go" data-act="drive">Ho ho – losfahren!</button>
     </section>
 
     <dialog class="sheet help">
-      <h2>So geht’s</h2>
+      <h2>🎅 Ho ho ho!</h2>
+      <p>Heiligabend naht, und der Weihnachtsmann fährt dieses Jahr Truck. Hilf ihm beim Beladen – und dann ab auf die Straße. Mal sehen, ob alles heil am Nordpol ankommt.</p>
       <ul>
-        <li><b>Palette ziehen:</b> aus der Leiste nach oben in den Laderaum. <b>Antippen</b> stellt sie auf den nächsten freien Platz.</li>
+        <li><b>Ware ziehen:</b> aus der Leiste nach oben in den Laderaum. <b>Antippen</b> stellt sie auf den nächsten freien Platz.</li>
         <li><b>Stapeln:</b> auf eine andere Palette ziehen. Nicht alles verträgt Last obendrauf.</li>
-        <li><b>Palette antippen:</b> drehen, Antirutschmatte, Spanngurte – oder raus damit. Zurück in die Leiste ziehen entfernt sie auch.</li>
-        <li><b>Losfahren:</b> Anfahren, zwei Kurven, Vollbremsung. Danach siehst du, was passiert ist.</li>
+        <li><b>Palette antippen:</b> drehen, Antirutschmatte, Spanngurte – oder raus damit.</li>
+        <li><b>Losfahren:</b> Anfahren, zwei Kurven, ein Rentier auf der Fahrbahn. Danach siehst du, was passiert ist.</li>
       </ul>
-      <h3>Was die Fahrt prüft</h3>
-      <p>Die Kräfte folgen den Prüfwerten der Ladungssicherungsnorm EN 12195-1: <b>0,8 g</b> nach vorn (Bremsen), <b>0,5 g</b> zur Seite (Kurve) und nach hinten (Anfahren).</p>
-      <p>Lückenlos an Stirnwand und Nachbarn geladene Ware kann nicht rutschen. Eine Matte erhöht die Reibung (μ 0,35 → 0,6), Gurte drücken die Palette an den Boden. Die Tür zählt nicht als Sicherung.</p>
-      <p class="fine">Vereinfachtes Modell zum Ausprobieren, kein Ersatz für eine Ladungssicherungsberechnung. Gewichte, Reibwerte und der Schwerpunktbereich sind Näherungen.</p>
+      <h3>Fahrstil</h3>
+      <div class="modes" role="group" aria-label="Fahrstil"></div>
+      <h3>Für Nerds</h3>
+      <p>Paletten rutschen, wenn die Fahrkraft größer ist als die Reibung. Holz auf Siebdruckboden hat etwa <b>μ 0,35</b>, eine Antirutschmatte <b>μ 0,6</b>. Gurte drücken die Palette zusätzlich an den Boden. Am besten hält, was lückenlos an Stirnwand und Nachbarn steht. Die Tür zählt nicht als Sicherung.</p>
+      <p class="fine">Vereinfachtes Modell zum Ausprobieren, kein Ersatz für eine Ladungssicherungsberechnung. Gewichte, Reibwerte und Schwerpunktbereich sind Näherungen. Musik: „Jingle Bells“ (1857, gemeinfrei), im Browser erzeugt.</p>
       <form method="dialog"><button class="primary">Los geht’s</button></form>
     </dialog>
 

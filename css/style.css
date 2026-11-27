@@ -58,13 +58,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Fahrt */
 .drive-hud {
-  position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 96px);
-  display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none;
+  position: absolute; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom) + 28px);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
 }
 .drive-hud .phase {
-  font-size: 22px; font-weight: 800; background: var(--panel); padding: 8px 16px; border-radius: 12px;
+  font-size: 19px; font-weight: 800; background: #f4f1ea; color: #2a1a10; padding: 9px 16px; border-radius: 14px; max-width: 90vw; text-align: center;
 }
-.drive-hud .force { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--amber); }
+.drive-hud .force { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--amber); background: var(--panel); padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+.drive-hud .pname { color: var(--text); }
 .drive-hud .arrow { display: inline-block; font-size: 28px; transition: transform 0.2s; }
 
 .toast {
@@ -73,7 +74,29 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: var(--panel-solid); border: 1px solid var(--line); text-align: center;
   opacity: 0; transition: opacity 0.25s; pointer-events: none;
 }
-.toast.show { opacity: 1; }
+.toast.show { opacity: 1; pointer-events: auto; }
+.toast { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.toast.santa { background: #f4f1ea; color: #2a1a10; border-color: #fff; font-weight: 600; }
+.toast .who { font-size: 22px; }
+.toast button {
+  border: 0; border-radius: 9px; padding: 7px 10px; font-weight: 700; background: var(--amber); color: #2a1a00;
+}
+.word.note { font-size: 18px; padding: 6px 10px; }
+.word.note.off { opacity: 0.4; text-decoration: line-through; }
+.mode-chip {
+  position: absolute; left: 12px; top: calc(env(safe-area-inset-top) + 52px);
+  border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+  border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600; backdrop-filter: blur(8px);
+}
+.mode-chip::before { content: "Fahrstil: "; font-weight: 400; }
+#app.loading .mode-chip, #app.driving .mode-chip { visibility: hidden; }
+.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.modes button {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05);
+}
+.modes button small { color: var(--muted); font-size: 11px; }
+.modes button[aria-pressed="true"] { border-color: var(--amber); background: rgba(255, 190, 85, 0.15); }
 
 .loading-word {
   position: absolute; inset: 0; display: none; place-items: center; font-weight: 600; color: var(--muted);
@@ -141,7 +164,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 4px 18px rgba(214, 52, 63, 0.35);
 }
 .go:disabled { opacity: 0.4; box-shadow: none; }
-#app.driving .dock, #app.driving .views, #app.driving .acts { opacity: 0.35; pointer-events: none; }
+#app.driving .views, #app.driving .acts { opacity: 0.35; pointer-events: none; }
+#app.driving .dock { visibility: hidden; }
 
 /* Dialoge als Bottom-Sheets */
 dialog.sheet {

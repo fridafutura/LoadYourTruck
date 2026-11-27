@@ -6,21 +6,36 @@ import { STRAP_FORCE } from './cargo.js';
 const G = 9.81;
 export const PAYLOAD = 9000; // kg, Nutzlast (Näherung für 18-t-Fahrgestell mit Wechselbrücke)
 
-// Jede Phase: Dauer (s), Beschleunigung der Ladung relativ zum LKW (in g), Pfeilrichtung (Grad, 0 = nach vorn)
-export const PHASES = [
-  { name: 'Türen zu', dur: 1.0, ax: 0, az: 0 },
-  { name: 'Anfahren', dur: 1.6, ax: 0, az: 0.5, arrow: 180 },
-  { name: 'Linkskurve', dur: 1.8, ax: 0.5, az: 0, arrow: 90 },
-  { name: 'Rechtskurve', dur: 1.8, ax: -0.5, az: 0, arrow: -90 },
-  { name: 'Vollbremsung', dur: 1.8, ax: 0, az: -0.8, arrow: 0 },
-  { name: 'Stillstand', dur: 1.4, ax: 0, az: 0 },
-];
+// Jede Phase: Dauer (s), Beschleunigung der Ladung relativ zum LKW (in g), Pfeilrichtung (Grad, 0 = nach vorn),
+// say: was der Weihnachtsmann dazu sagt.
+// „gemuetlich“: typische Werte einer ruhigen Fahrt. „norm“: Prüfwerte der EN 12195-1.
+const STRENGTH = {
+  gemuetlich: { back: 0.25, side: 0.3, brake: 0.5 },
+  norm: { back: 0.5, side: 0.5, brake: 0.8 },
+};
+export const MODES = {
+  gemuetlich: { label: 'Gemütlich', hint: '0,25 g Anfahren · 0,3 g Kurve · 0,5 g Bremsen' },
+  norm: { label: 'Nach Norm', hint: 'EN 12195-1: 0,5 g · 0,5 g · 0,8 g' },
+};
+export function phasesFor(mode) {
+  const k = STRENGTH[mode] || STRENGTH.gemuetlich;
+  return [
+    { name: 'Türen zu', say: 'Türen zu – ho ho ho!', dur: 1.0, ax: 0, az: 0 },
+    { name: 'Anfahren', say: 'Auf geht’s zum Nordpol!', dur: 1.6, ax: 0, az: k.back, arrow: 180, sfx: 'go' },
+    { name: 'Linkskurve', say: 'Kurve am Elchwald …', dur: 1.8, ax: k.side, az: 0, arrow: 90 },
+    { name: 'Rechtskurve', say: '… und wieder zurück!', dur: 1.8, ax: -k.side, az: 0, arrow: -90 },
+    { name: 'Vollbremsung', say: 'Ein Rentier! Bremsen!', dur: 1.8, ax: 0, az: -k.brake, arrow: 0, sfx: 'brake' },
+    { name: 'Stillstand', say: 'Puh. Mal nachsehen …', dur: 1.4, ax: 0, az: 0 },
+  ];
+}
 const RAMP = 0.35; // s, sanfter Kraftaufbau
 
-export function createDrive(cargo, doors) {
+export function createDrive(cargo, doors, hooks = {}) {
   let state = null;
+  let PHASES = phasesFor('gemuetlich');
 
-  function start() {
+  function start(mode) {
+    PHASES = phasesFor(mode);
     const pre = precheck();
     if (pre.block) return { ok: false, reason: pre.block };
     const start = new Map();
@@ -28,6 +43,7 @@ export function createDrive(cargo, doors) {
       const tr = p.body.translation();
       start.set(p.id, { x: tr.x, y: tr.y, z: tr.z, hist: [], maxMoved: 0 });
     }
+    hooks.onPhase?.(PHASES[0]);
     state = { t: 0, phase: 0, start, incidents: pre.incidents, broken: new Set(pre.crushed), peak: new Map(), doorTouch: new Set() };
     return { ok: true };
   }
@@ -94,6 +110,7 @@ export function createDrive(cargo, doors) {
       if (state.phase >= PHASES.length) return finish();
       ph = PHASES[state.phase];
       onPhase(ph);
+      hooks.onPhase?.(ph);
     }
     if (state.phase === 0) doors.set(1 - Math.min(1, state.t / ph.dur));
     // weich ein- und ausblenden
@@ -126,7 +143,8 @@ export function createDrive(cargo, doors) {
       const a = s.hist[0];
       const dv = Math.hypot(v.x - a.x, v.y - a.y, v.z - a.z);
       if (dv > (state.peak.get(p.id) || 0)) state.peak.set(p.id, dv);
-      if (p.good.fragile && dv > p.good.fragile) state.broken.add(p.id);
+      if (p.good.fragile && dv > p.good.fragile && !state.broken.has(p.id)) { state.broken.add(p.id); hooks.onBreak?.(p); }
+      else if (dv > 1.2 && !(state.bumped?.has(p.id))) { (state.bumped ||= new Set()).add(p.id); hooks.onBump?.(p); }
       if (state.phase >= 1) {
         const b = cargo.box(p);
         if (b.maxZ > TRUCK.L / 2 - 0.02) state.doorTouch.add(p.id);
@@ -165,12 +183,12 @@ export function createDrive(cargo, doors) {
     }
     const list = (a) => a.join(', ');
     if (groups.weg.length) out.push({ kind: 'bad', icon: '✕', text: 'Vom LKW gefallen', sub: list(groups.weg) });
-    if (groups.bruch.length) out.push({ kind: 'bad', icon: '✕', text: `Bruch beim Aufprall (${groups.bruch.length})`, sub: `${list(groups.bruch)}. Glas verträgt keine harten Stöße – Lücken vermeiden, Ware fest sichern.` });
+    if (groups.bruch.length) out.push({ kind: 'bad', icon: '✕', text: `Es hat gescheppert (${groups.bruch.length})`, sub: `${list(groups.bruch)}. Glas mag keine Stöße – Lücke davor schließen oder Matte drunter.` });
     if (groups.kipp.length) out.push({ kind: 'bad', icon: '↯', text: `Umgekippt (${groups.kipp.length})`, sub: `${list(groups.kipp)}. Hohe, schmale Ladung niederzurren oder eng an Nachbarn stellen.` });
-    if (groups.rutsch.length) out.push({ kind: 'warn', icon: '⇢', text: `Verrutscht (${groups.rutsch.length})`, sub: `${list(groups.rutsch)}. Lücken schließen, Antirutschmatte oder Gurte nutzen.` });
+    if (groups.rutsch.length) out.push({ kind: 'warn', icon: '⇢', text: `Verrutscht (${groups.rutsch.length})`, sub: `${list(groups.rutsch)}. Tipp: Lücken schließen oder Antirutschmatte drunter (Reibwert 0,35 → 0,6).` });
     if (groups.tuer.length) out.push({ kind: 'warn', icon: '▯', text: `Gegen die Tür gedrückt (${groups.tuer.length})`, sub: `${list(groups.tuer)}. Türen gelten nicht als Ladungssicherung.` });
     if (cargo.pallets.length && !out.length) {
-      out.push({ kind: 'good', icon: '✓', text: 'Alles an seinem Platz', sub: 'Nichts verrutscht, nichts kaputt. Gute Fahrt!' });
+      out.push({ kind: 'good', icon: '✓', text: 'Alles an seinem Platz', sub: 'Nichts verrutscht, nichts kaputt. Die Kinder werden sich freuen!' });
     }
     return out;
   }
