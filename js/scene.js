@@ -1,7 +1,7 @@
 // Three.js-Szene: Licht, Hof mit Rampe, Weihnachtsmann, LKW, Landschaft, Schnee, Kamera.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { PALLET } from './goods.js';
+import { PALLET, dims } from './goods.js';
 import { buildLoad } from './looks.js';
 import { createTruck, TRUCK, GROUND_Y } from './truck.js';
 import { makeSanta } from './santa.js';
@@ -155,13 +155,14 @@ const strapMat = new THREE.MeshStandardMaterial({ color: '#ff7a1a', roughness: 0
 // Liefert eine Gruppe, Ursprung = Mitte der Palettenunterseite
 export function makePalletMesh(good) {
   const group = new THREE.Group();
-  const pallet = new THREE.Mesh(palletGeometry(), palletMat);
-  pallet.castShadow = true;
-  pallet.receiveShadow = true;
-  group.add(pallet);
-
-  const { w, l } = PALLET;
-  const y0 = PALLET.h;
+  const d = dims(good);
+  if (d.pallet) {
+    const pallet = new THREE.Mesh(palletGeometry(), palletMat);
+    pallet.castShadow = true;
+    pallet.receiveShadow = true;
+    group.add(pallet);
+  }
+  const { w, l } = d;
   buildLoad(good, group);
 
   // Antirutschmatte (unter der Palette) und Spanngurte – per Sichtbarkeit geschaltet
@@ -170,8 +171,8 @@ export function makePalletMesh(good) {
   matte.visible = false;
   group.add(matte);
   const straps = new THREE.Group();
-  const top = y0 + good.h;
-  for (const z of [-0.3, 0.3]) {
+  const top = d.H;
+  for (const z of [-l / 4, l / 4]) {
     const over = new THREE.Mesh(new THREE.BoxGeometry(w + 0.03, 0.012, 0.05), strapMat);
     over.position.set(0, top + 0.006, z);
     straps.add(over);

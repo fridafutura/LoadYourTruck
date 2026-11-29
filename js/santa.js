@@ -159,10 +159,12 @@ export function makeSanta({ sitting = false } = {}) {
     armL.shoulder.rotation.z = -0.25;
   }
 
-  let wave = 0, look = 0;
+  let wave = 0, look = 0, raise = 0;
   return {
     group: root,
     cheer() { wave = 2.6; },
+    // Siegerehrung: rechten Arm (zum Sieger hin) hochreißen wie der Ringrichter beim Boxen
+    raise(on) { raise = on ? 0.0001 : 0; },
     lookAt(x) { look = THREE.MathUtils.clamp(x, -0.7, 0.7); },
     update(dt, t) {
       wave = Math.max(0, wave - dt);
@@ -174,10 +176,91 @@ export function makeSanta({ sitting = false } = {}) {
         body.rotation.z = Math.sin(t * 3) * 0.02;
         return;
       }
+      if (raise > 0) {
+        raise += dt;
+        const k = Math.min(1, raise / 0.35); // schneller Ruck nach oben
+        armR.shoulder.rotation.z = 0.25 + (2.55 - 0.25) * (1 - Math.pow(1 - k, 3));
+        armR.elbow.rotation.z = 0.05;
+        armL.shoulder.rotation.z = -0.25 - Math.sin(t * 6) * 0.15;
+        root.position.y = Math.abs(Math.sin(t * 6)) * 0.05;
+        return;
+      }
       const w = wave > 0;
       armR.shoulder.rotation.z = w ? 2.6 + Math.sin(t * 10) * 0.35 : 0.25 + Math.sin(t * 1.3) * 0.04;
       armR.elbow.rotation.z = w ? 0.4 + Math.sin(t * 10) * 0.3 : 0.1;
       root.position.y = w ? Math.abs(Math.sin(t * 7)) * 0.1 : 0;
+    },
+  };
+}
+
+// Wichtel: kleiner Helfer in Grün mit Zipfelmütze und Spitzohren (eigene Figur im Kenney-Stil)
+export function makeElf({ tunic = '#3f8f6a', hat = '#e04f3f' } = {}) {
+  const T = std(tunic), Hm = std(hat);
+  const root = new THREE.Group();
+  const body = new THREE.Group();
+  root.add(body);
+  body.position.y = 0.42;
+  // Beine und Schnabelschuhe
+  for (const x of [-0.09, 0.09]) {
+    mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.4, 8), M.boot, root, [x, 0.2, 0]);
+    mesh(new THREE.ConeGeometry(0.07, 0.22, 8), M.boot, root, [x, 0.04, 0.07], [1, 1, 1], [Math.PI / 2 + 0.3, 0, 0]);
+  }
+  // Kittel mit Zackensaum, Gürtel
+  mesh(new THREE.CylinderGeometry(0.17, 0.26, 0.42, 10), T, body, [0, 0.12, 0]);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    mesh(new THREE.ConeGeometry(0.05, 0.1, 4), T, body, [Math.sin(a) * 0.24, -0.11, Math.cos(a) * 0.24], [1, 1, 1], [Math.PI, a, 0]);
+  }
+  mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.05, 10), M.belt, body, [0, 0.06, 0]);
+  mesh(new THREE.BoxGeometry(0.08, 0.06, 0.03), M.gold, body, [0, 0.06, 0.2]);
+  // Kopf, Ohren, Mütze mit Glöckchen
+  const head = new THREE.Group(); head.position.y = 0.5; body.add(head);
+  mesh(new THREE.SphereGeometry(0.15, 12, 10), M.skin, head);
+  for (const sx of [-1, 1]) {
+    mesh(new THREE.ConeGeometry(0.045, 0.16, 6), M.skin, head, [sx * 0.16, 0.03, 0], [1, 1, 0.5], [0, 0, -sx * 1.1]);
+    mesh(new THREE.SphereGeometry(0.022, 8, 6), M.eye, head, [sx * 0.05, 0.02, 0.135]);
+    mesh(new THREE.SphereGeometry(0.03, 8, 6), M.cheek, head, [sx * 0.08, -0.04, 0.12]);
+  }
+  mesh(new THREE.TorusGeometry(0.14, 0.035, 6, 14), M.fur, head, [0, 0.08, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+  const cap = mesh(hatGeometry(), Hm, head, [0, 0.09, -0.01], [0.8, 0.9, 0.8], [-0.2, 0, 0]);
+  void cap;
+  mesh(new THREE.SphereGeometry(0.045, 8, 6), M.gold, head, [0.25, 0.42, -0.1]);
+  // Arme
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(sx * 0.2, 0.28, 0); body.add(sh);
+    mesh(new THREE.CapsuleGeometry(0.05, 0.22, 2, 8), T, sh, [0, -0.15, 0]);
+    mesh(new THREE.SphereGeometry(0.05, 8, 6), M.skin, sh, [0, -0.3, 0]);
+    sh.rotation.z = sx * 0.2;
+    arms.push(sh);
+  }
+  let mood = 'idle', tm = 0, lift = 0;
+  const legs = root.children.filter((c) => c.geometry?.type === 'CylinderGeometry');
+  return {
+    group: root,
+    // 'win': linker Arm hoch; mit lift (m) wird der Wichtel an der Hand hochgezogen · 'clap' · 'idle'
+    setMood(m, opts = {}) { mood = m; tm = 0; lift = opts.lift ?? 0; },
+    update(dt, t) {
+      tm += dt;
+      if (mood === 'win') {
+        const k = Math.min(1, tm / 0.35);
+        const e = 1 - Math.pow(1 - k, 3);
+        arms[0].rotation.z = -0.2 - (2.55 - 0.2) * e;                // linker Arm hoch (zum Weihnachtsmann)
+        arms[1].rotation.z = 0.2 + Math.abs(Math.sin(t * 8)) * 0.8;  // rechter Arm jubelt
+        // hochgezogen: hängt an der Hand und zappelt mit den Beinen
+        root.position.y = lift ? lift * e + Math.sin(t * 5) * 0.03 : Math.abs(Math.sin(t * 7)) * 0.18;
+        legs.forEach((l, i) => { l.rotation.x = lift ? Math.sin(t * 12 + i * Math.PI) * 0.5 : 0; });
+      } else if (mood === 'clap') {
+        const c = Math.abs(Math.sin(t * 9));
+        arms[0].rotation.set(-1.2, 0, -0.2 - c * 0.5);
+        arms[1].rotation.set(-1.2, 0, 0.2 + c * 0.5);
+        root.position.y = 0;
+      } else {
+        arms[0].rotation.set(0, 0, -0.2 - Math.sin(t * 1.5) * 0.05);
+        arms[1].rotation.set(0, 0, 0.2 + Math.sin(t * 1.5) * 0.05);
+        root.position.y = 0;
+      }
+      head.rotation.z = Math.sin(t * 2) * 0.06;
     },
   };
 }

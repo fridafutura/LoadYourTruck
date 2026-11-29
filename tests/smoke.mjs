@@ -149,9 +149,6 @@ if (mode === 'crash') {
   await page.screenshot({ path: `${OUT}/c1-zeitlupe.png` });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${OUT}/c2-zeitlupe-spaeter.png` });
-  await page.waitForFunction(() => window.__lyt.replaying, null, { timeout: 180000 });
-  await page.waitForTimeout(2500);
-  await page.screenshot({ path: `${OUT}/c3-wiederholung.png` });
   await page.waitForSelector('dialog.report[open]', { timeout: 240000 });
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${OUT}/c4-bericht.png` });
@@ -199,6 +196,8 @@ if (mode === 'race') {
     console.log(await page.locator('dialog.race-turn').innerText());
     await page.click('dialog.race-turn [data-act="next"]');
   }
+  await page.waitForTimeout(1800);
+  await page.screenshot({ path: `${OUT}/r8-ehrung.png` });
   await page.waitForSelector('dialog.race-end[open]', { timeout: 30000 });
   await page.screenshot({ path: `${OUT}/r9-sieger.png` });
   console.log(await page.locator('dialog.race-end').innerText());

@@ -6,34 +6,37 @@ import { GOODS_BY_ID } from './goods.js';
 export const PENALTY = { kaputt: 15, rutsch: 3, tuer: 3 }; // Sekunden
 const PAYLOAD = 9000;
 
-// Auftrag: 10 Paletten – schnell geladen, aber mit Zerbrechlichem und einem Stapel-Paar,
-// das man stapeln kann (nicht muss: es ist genug Bodenplatz).
-const ORDER_SIZE = 10;
+// Auftrag: 14 Paletten + 3 Sondergüter ohne Palette. Das ist mehr, als auf den Boden passt –
+// drei Paletten muss man stapeln, und zwar das Richtige auf das Richtige (die Stapel-Paare
+// im Auftrag gehen immer gut).
+const PALLETS = 14, PAIRS = 3, SPECIALS = 3;
+// Platzrechnung (Stellplätze à 0,8 × 1,2 m): ohne Stapeln 14 + 5 (Schlitten 2, Zuckerstange 2, Schneemann 1) = 19 > 18,
+// mit den drei Stapeln 11 + 5 = 16 ≤ 18.
 function makeOrder() {
   const pool = ['geschenke', 'kugeln', 'tannen', 'salz', 'lebkuchen', 'gluehwein', 'lichter', 'schlitten', 'kerzen', 'heu'];
-  const weights = { geschenke: 3, kugeln: 2, tannen: 2, salz: 1.2, lebkuchen: 2, gluehwein: 1.5, lichter: 2, schlitten: 2, kerzen: 2, heu: 1.5 };
+  const weights = { geschenke: 3, kugeln: 2, tannen: 2, salz: 1, lebkuchen: 2, gluehwein: 1.5, lichter: 2, schlitten: 1.5, kerzen: 2, heu: 1.2 };
   const pick = () => {
     const sum = pool.reduce((a, g) => a + weights[g], 0);
     let r = Math.random() * sum;
     for (const g of pool) { r -= weights[g]; if (r <= 0) return g; }
     return pool[0];
   };
-  const stacks = [['salz', 'schlitten'], ['heu', 'schlitten'], ['heu', 'heu'], ['kerzen', 'schlitten'], ['gluehwein', 'schlitten'], ['salz', 'salz']];
-  for (let tries = 0; tries < 200; tries++) {
-    const chosen = [stacks[Math.floor(Math.random() * stacks.length)]];
-    const list = [...chosen[0]];
-    while (list.length < ORDER_SIZE) list.push(pick());
+  const stacks = [['salz', 'schlitten'], ['heu', 'schlitten'], ['heu', 'heu'], ['kerzen', 'schlitten'], ['gluehwein', 'schlitten'], ['salz', 'salz'], ['salz', 'kerzen'], ['heu', 'kerzen']];
+  const specials = ['schneemann', 'zuckerstange', 'rentierschlitten'];
+  for (let tries = 0; tries < 300; tries++) {
+    const chosen = [...stacks].sort(() => Math.random() - 0.5).slice(0, PAIRS);
+    const list = chosen.flat();
+    while (list.length < PALLETS) list.push(pick());
+    list.push(...[...specials].sort(() => Math.random() - 0.5).slice(0, SPECIALS));
     const mass = list.reduce((a, g) => a + GOODS_BY_ID[g].mass, 0);
     if (mass > PAYLOAD) continue;
-    // mindestens etwas Zerbrechliches, damit Sorgfalt zählt
     if (!list.includes('kugeln') && !list.includes('gluehwein')) continue;
     const order = {};
     for (const g of list) order[g] = (order[g] || 0) + 1;
-    // das mögliche Stapel-Paar (nur für Tests, nicht angezeigt)
     Object.defineProperty(order, 'stacks', { value: chosen, enumerable: false });
     return order;
   }
-  return { geschenke: 3, lebkuchen: 2, kugeln: 2, lichter: 2, schlitten: 1 };
+  return { geschenke: 4, lebkuchen: 2, kugeln: 2, lichter: 2, heu: 2, schlitten: 2, schneemann: 1, zuckerstange: 1 };
 }
 
 const fmtTime = (s) => {
@@ -168,11 +171,15 @@ export function createRace(env) {
       endDlg.querySelector('.table').innerHTML = st.results.map((r) => `
         <div class="${r === winner ? 'win' : ''}"><span class="n">${r.name}</span><span>${fmtTime(r.time)}</span><span>+${r.pen} s</span><b>${fmtTime(r.total)}</b></div>`).join('');
       env.audio.fanfare?.();
-      endDlg.showModal();
       st.phase = 'end';
+      // erst die Siegerehrung an der Rampe zeigen, dann die Tabelle
+      env.onReset(); // LKW zurück an die Rampe – als Kulisse
+      env.onCeremony?.(winner ? winner.name : a.name, winner ? (winner === a ? b.name : a.name) : b.name, !winner);
+      setTimeout(() => { if (st.phase === 'end') endDlg.showModal(); }, 2200);
     },
     rematch() {
       endDlg.close();
+      env.onCeremonyEnd?.();
       st.order = makeOrder();
       st.results = [];
       st.names.reverse(); // die andere fängt an
@@ -180,6 +187,7 @@ export function createRace(env) {
       startTurn();
     },
     quit() {
+      env.onCeremonyEnd?.();
       endDlg.close();
       turnDlg.close();
       setupDlg.close();

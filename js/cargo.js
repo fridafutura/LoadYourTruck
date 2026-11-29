@@ -1,7 +1,7 @@
 // Physik (Rapier) und Verwaltung der Paletten im Laderaum.
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { PALLET, GOODS_BY_ID } from './goods.js';
+import { PALLET, GOODS_BY_ID, dims } from './goods.js';
 import { TRUCK, makePalletMesh } from './scene.js';
 
 // Reibbeiwerte (Gleitreibung, Näherung in Anlehnung an EN 12195-1, Anhang B)
@@ -41,6 +41,19 @@ export async function createCargo(scene) {
 
   function colliderFor(p) {
     const g = p.good;
+    const C = RAPIER.CoefficientCombineRule.Min;
+    if (g.shape === 'snowman') {
+      // zwei Kugeln: liegt nur auf einem Punkt auf – kippelig
+      return [
+        RAPIER.ColliderDesc.ball(0.4).setTranslation(0, 0.4, 0).setMass(g.mass * 0.7).setFriction(p.matte ? MU.matte : 0.5).setFrictionCombineRule(C).setRestitution(0.05),
+        RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 1.02, 0).setMass(g.mass * 0.3).setFriction(0.5).setFrictionCombineRule(C),
+      ];
+    }
+    if (g.base === 'none') {
+      const d = dims(g);
+      return [RAPIER.ColliderDesc.cuboid(d.w / 2, d.H / 2, d.l / 2).setTranslation(0, d.H / 2, 0).setMass(g.mass)
+        .setFriction(p.matte ? MU.matte : (g.mu ?? MU.floor)).setFrictionCombineRule(C).setRestitution(0.05)];
+    }
     const pal = RAPIER.ColliderDesc.cuboid(PALLET.w / 2, PALLET.h / 2, PALLET.l / 2)
       .setTranslation(0, PALLET.h / 2, 0)
       .setMass(PALLET.mass)
@@ -95,7 +108,8 @@ export async function createCargo(scene) {
 
   function setMatte(p, on) {
     p.matte = on;
-    p.colliders[0].setFriction(on ? MU.matte : MU.floor);
+    const base = p.good.shape === 'snowman' ? 0.5 : (p.good.mu ?? MU.floor);
+    p.colliders[0].setFriction(on ? MU.matte : base);
     p.mesh.userData.matte.visible = on;
   }
   function setStrap(p, on) {
@@ -114,11 +128,12 @@ export async function createCargo(scene) {
   function box(p, override) {
     const tr = override?.pos ?? p.body.translation();
     const rot = override?.rot ?? rotOf(p);
-    const hx = rot ? PALLET.l / 2 : PALLET.w / 2;
-    const hz = rot ? PALLET.w / 2 : PALLET.l / 2;
+    const d = dims(p.good);
+    const hx = rot ? d.l / 2 : d.w / 2;
+    const hz = rot ? d.w / 2 : d.l / 2;
     return {
       minX: tr.x - hx, maxX: tr.x + hx, minZ: tr.z - hz, maxZ: tr.z + hz,
-      bottom: tr.y, top: tr.y + PALLET.h + p.good.h, hx, hz,
+      bottom: tr.y, top: tr.y + d.H, hx, hz,
     };
   }
 
@@ -161,7 +176,8 @@ export async function createCargo(scene) {
     const q = new THREE.Quaternion(r.x, r.y, r.z, r.w);
     const v = new THREE.Vector3();
     let m = -Infinity;
-    for (const x of [-PALLET.w / 2, PALLET.w / 2]) for (const y of [0, PALLET.h + p.good.h]) for (const z of [-PALLET.l / 2, PALLET.l / 2]) {
+    const d = dims(p.good);
+    for (const x of [-d.w / 2, d.w / 2]) for (const y of [0, d.H]) for (const z of [-d.l / 2, d.l / 2]) {
       v.set(x, y, z).applyQuaternion(q);
       m = Math.max(m, tr.z + v.z);
     }

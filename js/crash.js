@@ -124,7 +124,7 @@ export function createCrash(root) {
   // pose: { x, y, z, vx, vy, vz } – bei der Wiederholung aus der Aufzeichnung, sonst aus der Physik
   function where(p, pose) {
     const tr = pose || p.body.translation(), lv = pose ? { x: pose.vx, y: pose.vy, z: pose.vz } : p.body.linvel();
-    return { top: new THREE.Vector3(tr.x, tr.y + 0.144 + p.good.h * 0.6, tr.z), base: new THREE.Vector3(tr.x, tr.y, tr.z), vel: new THREE.Vector3(lv.x, lv.y, lv.z) };
+    return { top: new THREE.Vector3(tr.x, tr.y + (p.good.base === 'none' ? p.good.h * 0.6 : 0.144 + p.good.h * 0.6), tr.z), base: new THREE.Vector3(tr.x, tr.y, tr.z), vel: new THREE.Vector3(lv.x, lv.y, lv.z) };
   }
   const rv = () => new THREE.Vector3(rng() - 0.5, rng() * 0.9 + 0.2, rng() - 0.5);
 
@@ -144,6 +144,14 @@ export function createCrash(root) {
         for (let i = 0; i < 70; i++) spawnShard(w.top.clone().add(rv().multiplyScalar(0.4)), w.vel.clone().multiplyScalar(0.6).add(rv().multiplyScalar(3.5)), i % 3 ? '#4a0f2a' : '#d4a62a');
         for (let i = 0; i < 140; i++) spawnDrop(w.top.clone().add(rv().multiplyScalar(0.4)), w.vel.clone().multiplyScalar(0.6).add(rv().multiplyScalar(4)));
         puddle(w.base.x, w.base.z - 0.3);
+      } else if (look === 'snowman') {
+        hideBreakables(p);
+        for (let i = 0; i < 120; i++) spawnShard(w.top.clone().add(rv().multiplyScalar(0.6)), w.vel.clone().multiplyScalar(0.6).add(rv().multiplyScalar(3.5)), i % 9 ? '#f4f6fb' : '#f08a2a');
+        puff(w.top, 9, '#ffffff', 1.3);
+      } else if (look === 'candycane') {
+        hideBreakables(p);
+        for (let i = 0; i < 90; i++) spawnShard(w.base.clone().add(new THREE.Vector3((rng() - 0.5) * 0.4, 0.2, (rng() - 0.5) * 2.2)), w.vel.clone().multiplyScalar(0.6).add(rv().multiplyScalar(3)), i % 2 ? '#e04f3f' : '#fbf7f2');
+        puff(w.base.clone().add(new THREE.Vector3(0, 0.3, 0)), 5, '#ffffff');
       } else {
         puff(w.top, 7, look === 'sacks' ? '#f4f2fa' : '#e9e6f2');
       }

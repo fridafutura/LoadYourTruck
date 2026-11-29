@@ -257,6 +257,67 @@ const LOOKS = {
   },
 };
 
+// --- Sondergüter ohne Palette (stehen direkt auf dem Boden, y = 0) ---------------
+const flat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.8, flatShading: true, ...o });
+Object.assign(LOOKS, {
+  // Großer Schneemann: passt genau zur Kollisionsform (zwei Kugeln) plus Kopf und Hut
+  snowman(g, grp) {
+    const snow = flat('#f4f6fb');
+    const add = (geo, m, x, y, z, breakable = false) => {
+      const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
+      o.userData.breakable = breakable; grp.add(o); return o;
+    };
+    add(new THREE.IcosahedronGeometry(0.4, 2), snow, 0, 0.4, 0);
+    add(new THREE.IcosahedronGeometry(0.3, 2), snow, 0, 1.02, 0, true);
+    add(new THREE.IcosahedronGeometry(0.21, 2), snow, 0, 1.42, 0, true);
+    add(new THREE.ConeGeometry(0.05, 0.28, 6).rotateX(Math.PI / 2), flat('#f08a2a'), 0, 1.4, 0.3, true);
+    for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.03, 6, 4), flat('#2e2b3a'), x, 1.49, 0.18, true);
+    for (const y of [0.85, 1.0, 1.15]) add(new THREE.SphereGeometry(0.035, 6, 4), flat('#2e2b3a'), 0, y, 0.29, true);
+    add(new THREE.TorusGeometry(0.21, 0.055, 6, 14).rotateX(Math.PI / 2), flat('#e04f3f'), 0, 1.26, 0, true);
+    add(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12), flat('#2e2b3a'), 0, 1.6, 0, true);
+    add(new THREE.CylinderGeometry(0.12, 0.12, 0.17, 12), flat('#2e2b3a'), 0, 1.68, 0, true);
+    for (const sx of [-1, 1]) {
+      const arm = add(new THREE.CylinderGeometry(0.02, 0.025, 0.4, 5), flat('#6b4a2e'), sx * 0.36, 1.1, 0, true);
+      arm.rotation.z = sx * 1.0;
+    }
+  },
+  // Riesen-Zuckerstange, flach liegend, Haken zur Seite
+  candycane(g, grp) {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+    const x2 = c.getContext('2d');
+    x2.fillStyle = '#fbf7f2'; x2.fillRect(0, 0, 64, 256);
+    x2.fillStyle = '#e04f3f';
+    for (let i = -2; i < 10; i++) { x2.beginPath(); x2.moveTo(0, i * 32); x2.lineTo(64, i * 32 + 24); x2.lineTo(64, i * 32 + 40); x2.lineTo(0, i * 32 + 16); x2.fill(); }
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(1, 6);
+    const r = 0.11, L2 = g.l / 2;
+    // gerader Stiel, am vorderen Ende ein flach liegender Haken
+    const hz = -L2 + r + 0.12;
+    const pts = [];
+    for (let z = L2 - r; z > hz; z -= 0.3) pts.push(new THREE.Vector3(0.1, r, z));
+    for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI; pts.push(new THREE.Vector3(0.1 * Math.cos(a), r, hz - 0.1 * Math.sin(a))); }
+    pts.push(new THREE.Vector3(-0.1, r, hz + 0.25));
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, r, 10, false), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35 }));
+    tube.castShadow = tube.receiveShadow = true;
+    tube.userData.breakable = true;
+    grp.add(tube);
+  },
+  // Rentierschlitten: großer Kenney-Schlitten mit Geschenken darauf
+  bigsled(g, grp) {
+    const m = model('sledLong');
+    m.scale.set(g.w / 0.62, 1.6, g.l / 1.0);
+    grp.add(m);
+    const keys = ['presentACube', 'presentBRound', 'presentBCube'];
+    keys.forEach((k, i) => {
+      const p = model(k);
+      p.scale.setScalar(0.75);
+      p.position.set((i - 1) * 0.3, 0.55, (i - 1) * 0.45);
+      p.rotation.y = i;
+      grp.add(p);
+    });
+  },
+});
+
 export function buildLoad(good, grp) {
   (LOOKS[good.look] || LOOKS.gifts)(good, grp);
 }

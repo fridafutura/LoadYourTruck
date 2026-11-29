@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GOODS, GOODS_BY_ID, PALLET, iconSVG } from './goods.js';
+import { GOODS, GOODS_BY_ID, PALLET, iconSVG, dims } from './goods.js';
 import { createScene, viewPose, makeGhost, TRUCK } from './scene.js';
 import { createCargo } from './cargo.js';
 import { createDrive, PAYLOAD, fmt } from './drive.js';
@@ -7,6 +7,7 @@ import { audio } from './audio.js';
 import { loadModels } from './assets.js';
 import { createCrash } from './crash.js';
 import { createRace } from './race.js';
+import { makeElf } from './santa.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -28,9 +29,7 @@ const drive = createDrive(cargo, truck, {
   onTip(p) { crashEvent('tip', p); },
 });
 
-// --- Crash-Show: Aufzeichnung, Zeitlupe, Wiederholung --------------------------
-// Jede Fahrt wird Schritt für Schritt aufgezeichnet (LKW-Lage, Paletten, Ereignisse),
-// damit die Wiederholung exakt dasselbe zeigt.
+// --- Crash-Show: Zeitlupe beim ersten Knall ------------------------------------
 let rec = null;
 let stepNow = 0;
 let slowmo = null; // { steps: verbleibende Physikschritte, focus: palletId }
@@ -55,15 +54,6 @@ function crashEvent(kind, p) {
     say(kind === 'burst' ? 'Oh nein!' : 'Hoppla!');
   }
 }
-function recordFrame(info) {
-  const ps = cargo.pallets;
-  const a = new Float32Array(ps.length * 7);
-  ps.forEach((p, i) => {
-    const t = p.body.translation(), r = p.body.rotation();
-    a.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7);
-  });
-  rec.frames.push({ x: info.sample.x, z: info.sample.z, th: info.sample.th, ax: info.sample.ax, az: info.sample.az, ids: ps.map((p) => p.id), a });
-}
 // Kamera dicht an der Unfallstelle, schräg von der Seite (Wände sind durchsichtig)
 function focusPose(id, frame) {
   let x = 0, y = 0, z = 0;
@@ -80,66 +70,6 @@ function focusPose(id, frame) {
   return { pos, target };
 }
 
-// Wiederholung in Zeitlupe, aus einem zweiten Blickwinkel
-let replay = null;
-function startReplay(after) {
-  if (!rec || rec.first < 0) { after(); return; }
-  if (reportDlg.open) reportDlg.close();
-  const start = Math.max(0, rec.first - 50);
-  const end = Math.min(rec.frames.length - 1, rec.first + 170);
-  crash.clear();
-  // Ereignisse vor dem Ausschnitt gleich zu Beginn auslösen
-  for (const ev of rec.events) if (ev.step < start) fireRecorded(ev);
-  // Brennpunkt: der erste Bruch, sonst der erste Knall
-  const hero = rec.events.find((e) => e.kind === 'burst' && e.step >= start) || rec.events.find((e) => e.step === rec.first);
-  replay = { i: start, end, acc: 0, after, focus: hero?.id };
-  cut = true;
-  hud.hidden = false;
-  hud.querySelector('.phase').textContent = '🔁 Nochmal in Zeitlupe';
-  hud.querySelector('.speed').textContent = 'Tippen zum Überspringen';
-  app.classList.add('driving');
-}
-function fireRecorded(ev) {
-  const p = cargo.byId(ev.id);
-  if (p) crash[ev.kind](p, ev.seed, ev.pose);
-}
-function applyFrame(f) {
-  truck.root.position.set(f.x, 0, f.z);
-  truck.root.rotation.y = f.th;
-  f.ids.forEach((id, i) => {
-    const p = cargo.byId(id);
-    if (!p) return;
-    p.mesh.position.set(f.a[i * 7], f.a[i * 7 + 1], f.a[i * 7 + 2]);
-    p.mesh.quaternion.set(f.a[i * 7 + 3], f.a[i * 7 + 4], f.a[i * 7 + 5], f.a[i * 7 + 6]);
-  });
-}
-function replayStep(dt) {
-  replay.acc += dt * 0.35;
-  while (replay.acc >= DT && replay.i <= replay.end) {
-    const f = rec.frames[replay.i];
-    applyFrame(f);
-    for (const ev of rec.events) if (ev.step === replay.i) fireRecorded(ev);
-    crash.step(DT, f.ax, f.az);
-    replay.i++;
-    replay.acc -= DT;
-  }
-  if (replay.i > replay.end) finishReplay();
-}
-function finishReplay() {
-  if (!replay) return;
-  // auf den Endstand der Fahrt springen
-  const last = rec.frames[rec.frames.length - 1];
-  applyFrame(last);
-  for (const ev of rec.events) if (ev.step > replay.end) fireRecorded(ev);
-  for (let k = 0; k < 240; k++) crash.step(DT, 0, 0); // alles zur Ruhe kommen lassen
-  cargo.syncAll();
-  const after = replay.after;
-  replay = null;
-  hud.hidden = true;
-  app.classList.remove('driving');
-  after();
-}
-canvas.addEventListener('pointerdown', () => { if (replay) finishReplay(); });
 
 // Einstellungen (nur Komfort, darf fehlen)
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -212,9 +142,10 @@ function refreshTray() {
 const overlap = (a, b) => Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) > 0.02
   && Math.min(a.maxZ, b.maxZ) - Math.max(a.minZ, b.minZ) > 0.02;
 
-function footprint(x, z, rot) {
-  const hx = rot ? PALLET.l / 2 : PALLET.w / 2;
-  const hz = rot ? PALLET.w / 2 : PALLET.l / 2;
+function footprint(x, z, rot, good) {
+  const d = good ? dims(good) : { w: PALLET.w, l: PALLET.l };
+  const hx = rot ? d.l / 2 : d.w / 2;
+  const hz = rot ? d.w / 2 : d.l / 2;
   return { minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz, hx, hz };
 }
 
@@ -222,12 +153,12 @@ function footprint(x, z, rot) {
 const DOOR_GAP = 0.03; // Abstand zur Tür, damit sie sicher zugeht
 function placement(good, x, z, rot, exclude) {
   const { W, L, H } = TRUCK;
-  let f = footprint(x, z, rot);
+  let f = footprint(x, z, rot, good);
   if (f.minZ > L / 2 - 0.15 || Math.abs(x) > W / 2 + 0.9) return { out: true, x, z, y: 0, f };
   x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
   z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz - DOOR_GAP);
-  f = footprint(x, z, rot);
-  const others = cargo.pallets.filter((q) => q !== exclude).map((q) => ({ q, b: cargo.box(q) }));
+  f = footprint(x, z, rot, good);
+  const others = cargo.pallets.filter((q) => q !== exclude).map((q) => ({ q, b: Object.assign(cargo.box(q), { good: q.good, special: q.good.base === 'none' }) }));
 
   // Auflagehöhe: höchste Palette, die deutlich unter dem Grundriss liegt
   let y = 0, base = null;
@@ -237,16 +168,24 @@ function placement(good, x, z, rot, exclude) {
     const oz = Math.min(f.maxZ, b.maxZ) - Math.max(f.minZ, b.minZ);
     if (ox > 0 && oz > 0 && ox * oz > 0.25 * area && b.top > y) { y = b.top; base = b; }
   }
+  // Sondergüter: nur auf den Boden, und auf ihnen hält nichts
+  const H2 = dims(good).H;
+  if (base && (good.base === 'none' || base.special)) {
+    return { out: false, valid: false, reason: good.base === 'none' ? 'Das gehört auf den Boden.' : 'Darauf hält nichts.', x, z, y, f };
+  }
   // Stapeln: mittig auf die Palette darunter einrasten, damit nichts schief überhängt
   if (base) {
     x = (base.minX + base.maxX) / 2;
     z = (base.minZ + base.maxZ) / 2;
-    f = footprint(x, z, rot);
+    f = footprint(x, z, rot, good);
     const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
     const blocked = level.some((b) => overlap(f, b));
-    const tooHigh = y + PALLET.h + good.h > H + 0.001;
+    const tooHigh = y + H2 > H + 0.001;
+    // trägt die Unterlage das? (wird nicht verhindert – aber der Schatten warnt orange)
+    const bg = base.good;
+    const weak = !bg.stackable || bg.maxTop < good.mass;
     const reason = blocked ? 'Da ist kein Platz.' : tooHigh ? `Zu hoch – innen sind nur ${String(H).replace('.', ',')} m Platz.` : null;
-    return { out: false, valid: !reason, reason, x, z, y, f };
+    return { out: false, valid: !reason, reason, x, z, y, f, weak, baseGood: bg };
   }
   const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
 
@@ -268,7 +207,7 @@ function placement(good, x, z, rot, exclude) {
   }
   x += snapAxis(f.minX, f.maxX, xc);
   z += snapAxis(f.minZ, f.maxZ, zc);
-  f = footprint(x, z, rot);
+  f = footprint(x, z, rot, good);
 
   // Überschneidungen auf gleicher Ebene auflösen
   for (let it = 0; it < 4; it++) {
@@ -281,14 +220,14 @@ function placement(good, x, z, rot, exclude) {
       else z += (z < (b.minZ + b.maxZ) / 2 ? -pz : pz);
       x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
       z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz - DOOR_GAP);
-      f = footprint(x, z, rot);
+      f = footprint(x, z, rot, good);
       moved = true;
     }
     if (!moved) break;
   }
   let reason = null;
   if (level.some((b) => overlap(f, b))) reason = 'Da ist kein Platz.';
-  else if (y + PALLET.h + good.h > H + 0.001) reason = `Zu hoch – innen sind nur ${String(H).replace('.', ',')} m Platz.`;
+  else if (y + H2 > H + 0.001) reason = `Zu hoch – innen sind nur ${String(H).replace('.', ',')} m Platz.`;
   return { out: false, valid: !reason, reason, x, z, y, f };
 }
 
@@ -296,7 +235,8 @@ const SLOTS = [];
 for (let j = 0; j < 6; j++) for (let i = 0; i < 3; i++) {
   SLOTS.push({ x: -TRUCK.W / 2 + (TRUCK.W - 3 * PALLET.w) / 2 + PALLET.w / 2 + i * PALLET.w, z: -TRUCK.L / 2 + PALLET.l / 2 + j * PALLET.l });
 }
-function freeSlot() {
+function freeSlot(good) {
+  if (good && good.base === 'none') return freeSpot(good);
   for (const s of SLOTS) {
     const f = footprint(s.x, s.z, 0);
     if (!cargo.pallets.some((q) => { const b = cargo.box(q); return b.bottom < 0.6 && overlap(f, b); })) return s;
@@ -304,11 +244,26 @@ function freeSlot() {
   return null;
 }
 
+// freie Bodenstelle für Sondergüter: von vorn nach hinten, von links nach rechts abtasten
+function freeSpot(good) {
+  const { W, L } = TRUCK;
+  for (const rot of [0, 1]) {
+    const f0 = footprint(0, 0, rot, good);
+    for (let z = -L / 2 + f0.hz; z <= L / 2 - f0.hz - 0.03; z += 0.05) {
+      for (let x = -W / 2 + f0.hx; x <= W / 2 - f0.hx + 1e-6; x += 0.05) {
+        const f = footprint(x, z, rot, good);
+        if (!cargo.pallets.some((q) => { const b = cargo.box(q); return b.bottom < 0.6 && overlap(f, b); })) return { x, z, rot };
+      }
+    }
+  }
+  return null;
+}
+
 function autoPlace(goodId) {
   if (race?.active && !race.allow(goodId)) return toast(race.phase === 'loading' ? 'Davon ist nichts mehr übrig.' : 'Gleich geht’s los …');
-  const s = freeSlot();
-  if (!s) return toast('Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
-  const p = cargo.add(goodId, { x: s.x, y: 0, z: s.z, rot: 0 });
+  const s = freeSlot(GOODS_BY_ID[goodId]);
+  if (!s) return toast(GOODS_BY_ID[goodId].base === 'none' ? 'Dafür ist kein Platz mehr am Boden.' : 'Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
+  const p = cargo.add(goodId, { x: s.x, y: 0, z: s.z, rot: s.rot || 0 });
   setTimeout(() => audio.thud(p.good.mass), 250);
   select(p);
   changed();
@@ -355,7 +310,11 @@ function updateDrag(cx, cy) {
   ghost.visible = true;
   ghost.scale.set(pl.f.hx * 2, pl.f.hz * 2, 1);
   ghost.position.set(pl.x, pl.y + 0.01, pl.z);
-  ghost.material.color.set(pl.out ? '#8a96a6' : pl.valid ? '#7cf29a' : '#ff6b6b');
+  ghost.material.color.set(pl.out ? '#8a96a6' : !pl.valid ? '#ff6b6b' : pl.weak ? '#ffa53a' : '#7cf29a');
+  if (pl.weak && drag.warned !== pl.baseGood.id) {
+    drag.warned = pl.baseGood.id;
+    toast(pl.baseGood.stackable ? `${pl.baseGood.short} tragen nur ${fmt(pl.baseGood.maxTop)} kg – das wird eng!` : `${pl.baseGood.short} vertragen nichts obendrauf!`);
+  }
 }
 function endDrag() {
   const { p, isNew, place, from, rot } = drag;
@@ -451,7 +410,7 @@ selbar.addEventListener('click', (e) => {
     // um die vordere linke Ecke drehen, damit Kontakt zur Stirnwand erhalten bleibt
     const b = cargo.box(p);
     const rot = 1 - cargo.rotOf(p);
-    const f = footprint(0, 0, rot);
+    const f = footprint(0, 0, rot, p.good);
     const pl = placement(p.good, b.minX + f.hx, b.minZ + f.hz, rot, p);
     if (!pl.valid) return toast('Zum Drehen ist hier kein Platz.');
     cargo.dropAt(p, { x: pl.x, y: pl.y + 0.002, z: pl.z }, rot);
@@ -487,7 +446,7 @@ window.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 function randomLoad() {
   select(null);
   cargo.clear();
-  const ids = GOODS.map((g) => g.id);
+  const ids = GOODS.filter((g) => g.base !== 'none').map((g) => g.id);
   for (const s of SLOTS) {
     if (Math.random() < 0.2) continue;
     const id = ids[Math.floor(Math.random() * ids.length)];
@@ -497,7 +456,7 @@ function randomLoad() {
     // gelegentlich etwas obendrauf
     const g = GOODS_BY_ID[id];
     if (Math.random() < 0.25) {
-      const light = GOODS.filter((o) => g.h + o.h + 2 * PALLET.h <= TRUCK.H);
+      const light = GOODS.filter((o) => o.base !== 'none' && g.h + o.h + 2 * PALLET.h <= TRUCK.H);
       if (light.length) {
         const top = light[Math.floor(Math.random() * light.length)];
         cargo.add(top.id, { x: s.x, y: PALLET.h + g.h + 0.002, z: s.z + jitter, rot: 0 });
@@ -580,7 +539,7 @@ $('.go').addEventListener('click', () => {
   if (race?.active) race.stopClock();
   world.build(r.route);
   crash.clear();
-  rec = { frames: [], events: [], first: -1, slowmoDone: false };
+  rec = { events: [], first: -1, slowmoDone: false };
   stepNow = 0;
   // was schon vor der Fahrt plattgedrückt ist, sieht man sofort
   for (const id of r.crushed) { const p = cargo.byId(id); if (p) crashEvent('squash', p); }
@@ -599,18 +558,6 @@ $('.go').addEventListener('click', () => {
 // Verfolgerkamera: hinter dem LKW, zum Rentier hin nach vorn schwenken
 let chase = false;
 let lastDrive = null;
-// Wiederholung: tief von der anderen Seite, langsam um die Stelle schwenkend
-function replayPose(id) {
-  const f = rec.frames[Math.min(replay.i, rec.frames.length - 1)];
-  const i = f.ids.indexOf(id);
-  const x = i >= 0 ? f.a[i * 7] : 0, y = i >= 0 ? f.a[i * 7 + 1] : 0, z = i >= 0 ? f.a[i * 7 + 2] : 0;
-  const k = (replay.i - (rec.first - 50)) / 220;
-  truck.root.updateMatrixWorld();
-  const target = new THREE.Vector3(x, y + 0.8, z).applyMatrix4(truck.root.matrixWorld);
-  // von oben über die Stirnwand: dort verdeckt keine Nachbarpalette den Blick
-  const pos = new THREE.Vector3(x * 0.4 + 1.2 - k * 2.4, y + 7.6 - k * 0.8, z - 3.0 + k * 0.6).applyMatrix4(truck.root.matrixWorld);
-  return { pos, target };
-}
 function chasePose(info) {
   const front = info.segIndex >= 6; // Rentier & Stillstand: von vorn
   const off = front ? new THREE.Vector3(-6.5, 3.4, -17.5) : new THREE.Vector3(0.0, 11.5, 10.5);
@@ -641,7 +588,6 @@ function showReport(rep) {
     audio.duck(false);
     if (rep.counts.kaputt === 0 && rep.counts.rutsch === 0) { audio.fanfare(); } else if (rep.counts.kaputt) audio.ohno();
     race.afterDrive(rep);
-    $('dialog.race-turn [data-act="replay"]').hidden = !(rec && rec.first >= 0);
     return;
   }
   const items = rep.items;
@@ -655,7 +601,6 @@ function showReport(rep) {
   if (!bad && !warn) { audio.fanfare(); santa.cheer(); } else if (bad) audio.ohno();
   $('.report .summary').textContent = rep.total ? `${rep.ok} von ${rep.total} Paletten heil angekommen.` : '';
   $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
-  reportDlg.querySelector('[data-act="replay"]').hidden = !(rec && rec.first >= 0);
   reportDlg.showModal();
 }
 
@@ -679,7 +624,6 @@ function backToRamp() {
 }
 reportDlg.addEventListener('cancel', (e) => { e.preventDefault(); backToRamp(); });
 reportDlg.querySelector('[data-act="back"]').addEventListener('click', backToRamp);
-reportDlg.querySelector('[data-act="replay"]').addEventListener('click', () => startReplay(() => showReport(lastReport)));
 
 // --- Foto --------------------------------------------------------------------
 const photoDlg = $('dialog.photo');
@@ -735,22 +679,21 @@ function frame(now) {
   // Zeitlupe weich ein- und ausblenden
   const want = slowmo ? 0.22 : 1;
   timeScale += (want - timeScale) * Math.min(1, dt * 8);
-  if (replay) replayStep(dt);
-  else acc += dt * timeScale;
+  acc += dt * timeScale;
   let steps = 0;
-  while (!replay && acc >= DT && steps < 4) {
+  while (acc >= DT && steps < 4) {
     if (drive.active) {
       const info = drive.tick(DT);
       if (info?.done) {
         cargo.step();
         const report = info.report;
-        // erst die Wiederholung, dann der Bericht
-        startReplay(() => showReport(report));
+        slowmo = null;
+        showReport(report);
       } else {
         if (info) { stepNow = info.step; onDriveFrame(info); }
         cargo.step();
         drive.afterStep();
-        if (info && rec) { crash.step(DT, info.sample.ax, info.sample.az); recordFrame(info); }
+        if (info && rec) crash.step(DT, info.sample.ax, info.sample.az);
         if (slowmo && --slowmo.steps <= 0) slowmo = null;
       }
     } else {
@@ -763,9 +706,9 @@ function frame(now) {
   if (steps === 4) acc = 0;
 
   // Kamera weich nachführen
-  const focusId = replay ? replay.focus : slowmo?.focus;
-  const g = focusId != null
-    ? (replay ? replayPose(focusId) : focusPose(focusId))
+  const focusId = slowmo?.focus;
+  const g = ceremonyCam ? ceremonyCam : focusId != null
+    ? focusPose(focusId)
     : chase && lastDrive ? chasePose(lastDrive) : goal;
   if (g && cut) { camPos.copy(g.pos); camTarget.copy(g.target); cut = false; }
   if (g) {
@@ -778,6 +721,7 @@ function frame(now) {
   followSun(truck.root.position);
   snow.update(dt, now / 1000, camTarget, !chase);
   santa.update(dt, now / 1000);
+  for (const e of elves) if (e.group.visible) e.update(dt, now / 1000);
   truck.driver.update(dt, now / 1000);
   if (chase && !drive.active) world.reindeer(1, now / 1000);
   // Probe-Lichter funkeln
@@ -799,7 +743,6 @@ function resetForRace() {
   for (const d of document.querySelectorAll('dialog.report[open]')) d.close();
   cargo.setRearWall(false);
   chase = false;
-  replay = null;
   slowmo = null;
   rec = null;
   crash.clear();
@@ -814,13 +757,67 @@ function resetForRace() {
   setView('rampe', true);
   changed();
 }
-const race = createRace({ cargo, onReset: resetForRace, say, audio, refreshTray: () => { refreshTray(); updateStats(); }, app });
+// Siegerehrung an der Rampe: Weihnachtsmann in der Mitte, reißt dem Sieger-Wichtel den Arm hoch
+const elves = [makeElf({ tunic: '#3f8f6a', hat: '#e04f3f' }), makeElf({ tunic: '#e04f3f', hat: '#3f8f6a' })];
+function nameSprite(text) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.beginPath(); g.roundRect(8, 16, 496, 96, 48); g.fill();
+  g.fillStyle = '#3d3a4b';
+  g.font = '600 64px "Fredoka", system-ui, sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(text, 256, 66);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t }));
+  sp.scale.set(0.8, 0.2, 1);
+  return sp;
+}
+for (const e of elves) { e.group.visible = false; scene.add(e.group); }
+let ceremonyCam = null;
+const santaHome = { p: santa.group.position.clone(), r: santa.group.rotation.y };
+function onCeremony(winnerName, loserName, tie) {
+  const z0 = TRUCK.L / 2 + 2.2;
+  santa.group.position.set(0, 0, z0);
+  santa.group.rotation.y = 0;
+  santa.group.visible = true;
+  const [w, l] = elves;
+  // Sieger steht so, dass seine erhobene Hand genau in der des Weihnachtsmanns liegt
+  w.group.position.set(1.07, 0, z0); w.group.rotation.y = 0;
+  l.group.position.set(-1.2, 0, z0 + 0.25); l.group.rotation.y = 0.35;
+  for (const [e, name] of [[w, winnerName], [l, loserName]]) {
+    e.group.visible = true;
+    e.group.children.filter((c) => c.isSprite).forEach((c) => e.group.remove(c));
+    const sp = nameSprite(name);
+    sp.position.y = 1.3;
+    e.group.add(sp);
+    e.setMood('idle');
+  }
+  app.classList.add('ceremony');
+  ceremonyCam = { pos: new THREE.Vector3(0.1, 1.9, z0 + 10.5), target: new THREE.Vector3(-0.15, 0.85, z0) };
+  cut = true;
+  setTimeout(() => {
+    santa.raise(true);
+    w.setMood('win', { lift: tie ? 0 : 0.74 });
+    l.setMood(tie ? 'win' : 'clap');
+    audio.hoho();
+  }, 700);
+}
+function onCeremonyEnd() {
+  app.classList.remove('ceremony');
+  ceremonyCam = null;
+  santa.raise(false);
+  santa.group.position.copy(santaHome.p);
+  santa.group.rotation.y = santaHome.r;
+  for (const e of elves) e.group.visible = false;
+}
+const race = createRace({ cargo, onReset: resetForRace, say, audio, refreshTray: () => { refreshTray(); updateStats(); }, app, onCeremony, onCeremonyEnd });
 const turnDlg = $('dialog.race-turn');
 $('[data-act="race"]').addEventListener('click', () => { audio.unlock(); race.open(); });
 $('[data-act="race-cancel"]').addEventListener('click', () => $('dialog.race-setup').close());
 $('[data-act="race-begin"]').addEventListener('click', () => race.begin());
 turnDlg.querySelector('[data-act="next"]').addEventListener('click', () => race.next());
-turnDlg.querySelector('[data-act="replay"]').addEventListener('click', () => { turnDlg.close(); startReplay(() => turnDlg.showModal()); });
 turnDlg.addEventListener('cancel', (e) => e.preventDefault());
 $('[data-act="race-rematch"]').addEventListener('click', () => race.rematch());
 $('.race-hud').addEventListener('click', () => { if (confirm('Wettladen abbrechen?')) race.quit(); });
@@ -847,7 +844,6 @@ window.__goods = GOODS_BY_ID;
 window.__lyt = {
   cargo, drive, placement, autoPlace, randomLoad, setView,
   get driveIndex() { return lastDrive?.index ?? -1; },
-  get replaying() { return !!replay; },
   race,
   get slowmo() { return !!slowmo; },
   project: (v) => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; },

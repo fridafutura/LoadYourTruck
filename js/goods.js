@@ -17,6 +17,8 @@ const ICONS = {
   schlitten: `<rect x="10" y="16" width="26" height="6" rx="2"/><path d="M14 22v10m18-10v10" fill="none" stroke-width="3"/><path d="M5 34h31c5 0 7-3 7-7" fill="none" stroke-width="3.5"/>`,
   kerze: `<rect x="17" y="20" width="14" height="24" rx="2"/><path d="M24 4c4 5 5 8 3 11-1 2-5 2-6 0-2-3-1-6 3-11z"/>`,
   geschenk: `<rect x="8" y="20" width="32" height="22" rx="2"/><rect x="6" y="14" width="36" height="8" rx="2"/><path d="M24 14c-4-8-12-8-10-2 1 2 6 2 10 2 4 0 9 0 10-2 2-6-6-6-10 2z"/>`,
+  schneemann: `<circle cx="24" cy="33" r="11"/><circle cx="24" cy="15" r="7.5"/><rect x="18" y="3" width="12" height="5" rx="1"/>`,
+  zuckerstange: `<path d="M30 44V16c0-6-4-10-9-10s-9 4-9 9" fill="none" stroke-width="7"/>`,
   heu: `<rect x="6" y="14" width="36" height="24" rx="5"/><path d="M16 14v24m16-24v24" fill="none" stroke-width="3" class="cut"/>`,
 };
 
@@ -56,5 +58,25 @@ export const GOODS = [
     h: 1.05, mass: 480, stackable: true, maxTop: 600, fragile: null,
     note: 'Proviant für die Rentiere. Gut stapelbar.' },
 ];
+
+// Sondergüter ohne Palette: eigene Maße (w × l Grundfläche, h Gesamthöhe), eigene Kollisionsform.
+// Sie stehen direkt auf dem Boden, nichts darf darauf, und sie selbst nicht auf etwas anderes.
+GOODS.push(
+  { id: 'schneemann', name: 'Großer Schneemann', short: 'Schneemann', icon: 'schneemann', color: '#5b8fd9', look: 'snowman',
+    base: 'none', shape: 'snowman', w: 0.8, l: 0.8, h: 1.75, mass: 140, stackable: false, maxTop: 0, fragile: 0.9,
+    note: 'Ohne Palette, rund und kippelig.' },
+  { id: 'zuckerstange', name: 'Riesen-Zuckerstange', short: 'Zuckerstange', icon: 'zuckerstange', color: '#e04f3f', look: 'candycane',
+    base: 'none', shape: 'box', w: 0.42, l: 2.4, h: 0.5, mass: 70, stackable: false, maxTop: 0, fragile: 1.2,
+    note: 'Ohne Palette, 2,4 m lang – braucht einen langen Platz.' },
+  { id: 'rentierschlitten', name: 'Rentierschlitten', short: 'Rentierschlitten', icon: 'schlitten', color: '#3f8f6a', look: 'bigsled',
+    base: 'none', shape: 'box', w: 0.78, l: 2.0, h: 0.95, mass: 260, mu: 0.12, stackable: false, maxTop: 0, fragile: null,
+    note: 'Ohne Palette, auf Kufen – rutscht leicht!' },
+);
+
+// Grundfläche und Gesamthöhe einer Ware (Palettenware: Palette + Ladung)
+export function dims(g) {
+  const none = g.base === 'none';
+  return { w: g.w ?? PALLET.w, l: g.l ?? PALLET.l, H: none ? g.h : PALLET.h + g.h, pallet: !none };
+}
 
 export const GOODS_BY_ID = Object.fromEntries(GOODS.map((g) => [g.id, g]));

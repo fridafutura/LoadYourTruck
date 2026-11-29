@@ -9,8 +9,10 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - **Standard = Sandkasten:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck, freies Beladen ohne
   Pflichtware. Der Bericht ist freundlich. (entschieden 11/2026)
 - **Zusatzmodus „Wettladen“** (`js/race.js`, entschieden 11/2026, Idee der Tochter der Auftraggeberin):
-  zu zweit abwechselnd am selben Handy, beide laden denselben Auftrag (10 Paletten, darunter Zerbrechliches,
-  entschieden 11/2026: kurz statt voll). Wertung = Ladezeit + Strafsekunden (kaputt +15 s, gerutscht/an der Tür +3 s).
+  zu zweit abwechselnd am selben Handy, beide laden denselben Auftrag: 14 Paletten (3 Stapel-Paare, die
+  sicher halten) + 3 Sondergüter. Ohne Stapeln passt es nicht (19 > 18 Stellplätze), mit Stapeln schon (16).
+  Siegerehrung an der Rampe: Weihnachtsmann reißt dem Sieger-Wichtel den Arm hoch (zieht ihn hoch, er zappelt),
+  der andere Wichtel klatscht. Namensschilder über den Wichteln. Wertung = Ladezeit + Strafsekunden (kaputt +15 s, gerutscht/an der Tür +3 s).
   Countdown und Stoppuhr gibt es nur hier.
 - **Spielerisch statt Physikkurs:** Matte und Gurte sind Werkzeuge, aber **keine** Physik-Erklärungen in der
   Oberfläche (keine Reibwerte, g-Kräfte, Schwerpunkt, Normen). Tipps kurz und augenzwinkernd (entschieden 11/2026).
@@ -26,9 +28,13 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - **Purzeln nur beim Fahren:** Beim Laden sind Paletten eingefroren (kinematisch), nichts kippt oder schubst.
   Stapel rasten mittig ein, 3 cm Abstand zur Tür. Erst `cargo.unfreeze()` beim Losfahren schaltet die Physik scharf.
 - **Crash-Show:** Kaputtes sieht man – Scherben, Spritzer, Staub, „PENG“, fliegende Geschenke (`js/crash.js`).
-  Beim ersten Knall Zeitlupe mit Schnitt auf die Unfallstelle, nach der Fahrt Wiederholung, dann kurzer Bericht.
-  Fahrten werden aufgezeichnet; Effekte deterministisch (Seed), damit die Wiederholung identisch ist.
+  Beim ersten Knall Zeitlupe mit Schnitt auf die Unfallstelle, danach direkt der kurze Bericht.
+  **Keine Wiederholung** nach der Fahrt (entschieden 11/2026: wurde nicht verstanden).
 - **Waren:** nur winter- oder weihnachtsbezogen, jede mit eigener 3D-Optik (`js/looks.js`), sichtbar unterscheidbar.
+  Dazu 3 **Sondergüter ohne Palette** (`base: 'none'`): Schneemann (zwei Kugeln, kippelig), Riesen-Zuckerstange
+  (2,4 m), Rentierschlitten (Kufen, μ 0,12). Breite ≤ 0,8 m, damit sie in eine Palettenreihe passen.
+  Nicht stapelbar – weder darauf noch darunter. Beim Ziehen färbt sich der Schatten orange, wenn die
+  Unterlage die Last nicht trägt (`dims(good)` liefert Grundfläche und Höhe jeder Ware).
 - **Musik/Töne:** nur gemeinfreie Melodien, live per WebAudio erzeugt (`js/audio.js`). Keine Aufnahmen, keine aktuellen Songs.
 - **Vorbild stulle.app:** nur das Prinzip (Sandkasten mit Physik, Foto). Keinen Look, keine Texte, keine Assets übernehmen.
 - Oberfläche und Texte auf Deutsch, du-Form.

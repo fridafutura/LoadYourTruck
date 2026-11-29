@@ -13,8 +13,10 @@ Ein Spielzeug fürs Telefon: keine Punkte, keine Level, kein Zeitdruck. Die Fahr
   Landstraße, durch zwei Kurven am Tannenwald bis ins Dorf, wo ein Rentier über die Straße läuft.
 - **Bericht:** wie viele Paletten heil angekommen sind, was gescheppert hat, umgekippt oder gerutscht ist.
   Danach: Foto teilen oder zurück an die Rampe und besser laden.
+- **Sondergüter ohne Palette:** Schneemann (kippelig), Riesen-Zuckerstange (2,4 m), Rentierschlitten (rutscht).
 - **Wettladen (zu zweit):** Beide laden nacheinander am selben Handy dieselbe Ware. Es gewinnt, wer schneller
-  lädt – aber jede kaputte Palette kostet 15 Strafsekunden, jede gerutschte 3. Hetzen lohnt sich nur, wenn alles hält.
+  lädt – aber jede kaputte Palette kostet 15 Strafsekunden, jede gerutschte 3. Es ist mehr Ware als Bodenplatz,
+  also muss gestapelt werden. Zum Schluss reißt der Weihnachtsmann dem Sieger-Wichtel den Arm hoch.
 - **Musik:** „Jingle Bells“ (1857, gemeinfrei) als Glocken und Spieluhr, dazu Geräusche – alles live per
   WebAudio erzeugt, ohne Audiodateien. Abschaltbar mit ♪.
 
