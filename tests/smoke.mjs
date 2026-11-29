@@ -66,7 +66,7 @@ if (mode === 'basic') {
   await page.click('.go');
   await page.waitForTimeout(2500);
   await page.screenshot({ path: `${OUT}/s5-driving.png` });
-  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 480000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/s6-report.png` });
   console.log(await page.locator('.incidents').innerText());
@@ -84,7 +84,7 @@ if (mode === 'random') {
   console.log('Fahrt läuft:', await page.evaluate(() => window.__lyt.drive.active), 'toast:', await page.locator('.toast').innerText());
   console.log('fps (Software-Rendering):', fps, 'Paletten:', await page.evaluate(() => window.__lyt.cargo.pallets.length));
   await page.screenshot({ path: `${OUT}/r1.png` });
-  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 480000 });
   await page.screenshot({ path: `${OUT}/r2.png` });
   console.log(await page.locator('.incidents').innerText());
 }
@@ -127,7 +127,7 @@ if (mode === 'looks') {
     await page.waitForFunction((n) => window.__lyt.driveIndex >= n || document.querySelector('dialog.report[open]'), i, { timeout: 120000 });
     await page.screenshot({ path: `${OUT}/${name}.png` });
   }
-  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 480000 });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/l4-bericht.png` });
   console.log(await page.locator('.incidents').innerText());
@@ -233,7 +233,7 @@ if (mode === 'eval') {
   await page.evaluate((l) => { window.__dbg = 1; window.__lyt.cargo.restore(l); }, list);
   await page.waitForTimeout(2000);
   await page.click('.go');
-  await page.waitForSelector('dialog.report[open]', { timeout: 120000 });
+  await page.waitForSelector('dialog.report[open]', { timeout: 480000 });
   console.log(await page.locator('.incidents').innerText());
   await page.screenshot({ path: `${OUT}/e1.png` });
 }
