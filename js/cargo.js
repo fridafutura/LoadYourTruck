@@ -43,10 +43,11 @@ export async function createCargo(scene) {
     const g = p.good;
     const C = RAPIER.CoefficientCombineRule.Min;
     if (g.shape === 'snowman') {
-      // zwei Kugeln: liegt nur auf einem Punkt auf – kippelig
+      // flacher, schwerer Schneesockel unten (steht stabil, Gurte und Matte wirken), darüber zwei Kugeln
       return [
-        RAPIER.ColliderDesc.ball(0.4).setTranslation(0, 0.4, 0).setMass(g.mass * 0.7).setFriction(p.matte ? MU.matte : 0.5).setFrictionCombineRule(C).setRestitution(0.05),
-        RAPIER.ColliderDesc.ball(0.3).setTranslation(0, 1.02, 0).setMass(g.mass * 0.3).setFriction(0.5).setFrictionCombineRule(C),
+        RAPIER.ColliderDesc.cylinder(0.07, 0.38).setTranslation(0, 0.07, 0).setMass(g.mass * 0.45).setFriction(p.matte ? MU.matte : MU.floor).setFrictionCombineRule(C).setRestitution(0.02),
+        RAPIER.ColliderDesc.ball(0.38).setTranslation(0, 0.48, 0).setMass(g.mass * 0.35).setFriction(0.5).setFrictionCombineRule(C),
+        RAPIER.ColliderDesc.ball(0.28).setTranslation(0, 1.08, 0).setMass(g.mass * 0.2).setFriction(0.5).setFrictionCombineRule(C),
       ];
     }
     if (g.base === 'none') {
@@ -108,7 +109,7 @@ export async function createCargo(scene) {
 
   function setMatte(p, on) {
     p.matte = on;
-    const base = p.good.shape === 'snowman' ? 0.5 : (p.good.mu ?? MU.floor);
+    const base = p.good.mu ?? MU.floor;
     p.colliders[0].setFriction(on ? MU.matte : base);
     p.mesh.userData.matte.visible = on;
   }

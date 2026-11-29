@@ -267,17 +267,18 @@ Object.assign(LOOKS, {
       const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true;
       o.userData.breakable = breakable; grp.add(o); return o;
     };
-    add(new THREE.IcosahedronGeometry(0.4, 2), snow, 0, 0.4, 0);
-    add(new THREE.IcosahedronGeometry(0.3, 2), snow, 0, 1.02, 0, true);
-    add(new THREE.IcosahedronGeometry(0.21, 2), snow, 0, 1.42, 0, true);
-    add(new THREE.ConeGeometry(0.05, 0.28, 6).rotateX(Math.PI / 2), flat('#f08a2a'), 0, 1.4, 0.3, true);
-    for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.03, 6, 4), flat('#2e2b3a'), x, 1.49, 0.18, true);
-    for (const y of [0.85, 1.0, 1.15]) add(new THREE.SphereGeometry(0.035, 6, 4), flat('#2e2b3a'), 0, y, 0.29, true);
-    add(new THREE.TorusGeometry(0.21, 0.055, 6, 14).rotateX(Math.PI / 2), flat('#e04f3f'), 0, 1.26, 0, true);
-    add(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12), flat('#2e2b3a'), 0, 1.6, 0, true);
-    add(new THREE.CylinderGeometry(0.12, 0.12, 0.17, 12), flat('#2e2b3a'), 0, 1.68, 0, true);
+    add(new THREE.CylinderGeometry(0.38, 0.4, 0.14, 14), flat('#e4e9f4'), 0, 0.07, 0); // Schneesockel
+    add(new THREE.IcosahedronGeometry(0.38, 2), snow, 0, 0.48, 0);
+    add(new THREE.IcosahedronGeometry(0.28, 2), snow, 0, 1.08, 0, true);
+    add(new THREE.IcosahedronGeometry(0.2, 2), snow, 0, 1.47, 0, true);
+    add(new THREE.ConeGeometry(0.05, 0.28, 6).rotateX(Math.PI / 2), flat('#f08a2a'), 0, 1.45, 0.28, true);
+    for (const x of [-0.08, 0.08]) add(new THREE.SphereGeometry(0.03, 6, 4), flat('#2e2b3a'), x, 1.54, 0.17, true);
+    for (const y of [0.95, 1.08, 1.21]) add(new THREE.SphereGeometry(0.033, 6, 4), flat('#2e2b3a'), 0, y, 0.27, true);
+    add(new THREE.TorusGeometry(0.21, 0.055, 6, 14).rotateX(Math.PI / 2), flat('#e04f3f'), 0, 1.31, 0, true);
+    add(new THREE.CylinderGeometry(0.18, 0.18, 0.03, 12), flat('#2e2b3a'), 0, 1.64, 0, true);
+    add(new THREE.CylinderGeometry(0.12, 0.12, 0.17, 12), flat('#2e2b3a'), 0, 1.71, 0, true);
     for (const sx of [-1, 1]) {
-      const arm = add(new THREE.CylinderGeometry(0.02, 0.025, 0.4, 5), flat('#6b4a2e'), sx * 0.36, 1.1, 0, true);
+      const arm = add(new THREE.CylinderGeometry(0.02, 0.025, 0.4, 5), flat('#6b4a2e'), sx * 0.34, 1.15, 0, true);
       arm.rotation.z = sx * 1.0;
     }
   },

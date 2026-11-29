@@ -143,7 +143,7 @@ export function createDrive(cargo, truck, hooks = {}) {
       if (fine) ok++;
     }
     const list = (a) => a.join(', ');
-    if (groups.bruch.length) out.push({ kind: 'bad', icon: '💥', text: `Es hat gescheppert (${groups.bruch.length})`, sub: `${list(groups.bruch)}. Glas mag keine Lücke davor.` });
+    if (groups.bruch.length) out.push({ kind: 'bad', icon: '💥', text: `Es hat gescheppert (${groups.bruch.length})`, sub: `${list(groups.bruch)}. Zerbrechliches mag keine Lücke davor.` });
     if (groups.kipp.length) out.push({ kind: 'bad', icon: '🙃', text: `Umgekippt (${groups.kipp.length})`, sub: `${list(groups.kipp)}. Mit Gurten festzurren hilft.` });
     if (groups.rutsch.length) out.push({ kind: 'warn', icon: '🛷', text: `Ins Rutschen gekommen (${groups.rutsch.length})`, sub: `${list(groups.rutsch)}. Lücken zu – oder eine Matte drunter.` });
     if (groups.tuer.length) out.push({ kind: 'warn', icon: '🚪', text: `Lehnt an der Tür (${groups.tuer.length})`, sub: `${list(groups.tuer)}. Beim Aufmachen fällt’s raus!` });
