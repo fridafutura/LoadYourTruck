@@ -63,8 +63,8 @@ export const GOODS = [
 // Sie stehen direkt auf dem Boden, nichts darf darauf, und sie selbst nicht auf etwas anderes.
 GOODS.push(
   { id: 'schneemann', name: 'Großer Schneemann', short: 'Schneemann', icon: 'schneemann', color: '#5b8fd9', look: 'snowman',
-    base: 'none', shape: 'snowman', w: 0.8, l: 0.8, h: 1.75, mass: 140, stackable: false, maxTop: 0, fragile: 0.9,
-    note: 'Ohne Palette, auf einem Schneesockel. Hohl und zerbrechlich – lieber festzurren.' },
+    base: 'none', shape: 'snowman', w: 0.8, l: 0.8, h: 1.75, mass: 140, stackable: false, maxTop: 0, fragile: 1.6,
+    note: 'Ohne Palette, auf einem Schneesockel. Kippt nicht – aber ein harter Rumms zerbricht ihn.' },
   { id: 'zuckerstange', name: 'Riesen-Zuckerstange', short: 'Zuckerstange', icon: 'zuckerstange', color: '#e04f3f', look: 'candycane',
     base: 'none', shape: 'box', w: 0.42, l: 2.4, h: 0.5, mass: 70, stackable: false, maxTop: 0, fragile: 1.2,
     note: 'Ohne Palette, 2,4 m lang – braucht einen langen Platz.' },

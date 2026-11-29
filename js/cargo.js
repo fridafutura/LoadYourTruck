@@ -87,6 +87,8 @@ export async function createCargo(scene) {
     const body = world.createRigidBody(desc);
     const p = { id: nextId++, good, body, colliders: [], rot, matte, strap, mesh: makePalletMesh(good) };
     p.colliders = colliderFor(p).map((d) => world.createCollider(d, body));
+    // Schneemann: darf rutschen und sich drehen, aber nicht umkippen (war zu nervig)
+    if (good.shape === 'snowman') body.setEnabledRotations(false, true, false, true);
     p.mesh.userData.palletId = p.id;
     p.mesh.traverse((o) => { o.userData.palletId = p.id; });
     scene.add(p.mesh);

@@ -31,7 +31,7 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
   Beim ersten Knall Zeitlupe mit Schnitt auf die Unfallstelle, danach direkt der kurze Bericht.
   **Keine Wiederholung** nach der Fahrt (entschieden 11/2026: wurde nicht verstanden).
 - **Waren:** nur winter- oder weihnachtsbezogen, jede mit eigener 3D-Optik (`js/looks.js`), sichtbar unterscheidbar.
-  Dazu 3 **Sondergüter ohne Palette** (`base: 'none'`): Schneemann (zwei Kugeln, kippelig), Riesen-Zuckerstange
+  Dazu 3 **Sondergüter ohne Palette** (`base: 'none'`): Schneemann (Schneesockel, kippt nie – Rotation gesperrt –, bricht nur bei hartem Aufprall), Riesen-Zuckerstange
   (2,4 m), Rentierschlitten (Kufen, μ 0,12). Breite ≤ 0,8 m, damit sie in eine Palettenreihe passen.
   Nicht stapelbar – weder darauf noch darunter. Beim Ziehen färbt sich der Schatten orange, wenn die
   Unterlage die Last nicht trägt (`dims(good)` liefert Grundfläche und Höhe jeder Ware).
