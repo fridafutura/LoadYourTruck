@@ -83,7 +83,7 @@ function instanced(key, list) {
   return im;
 }
 
-function buildForest(pts, group) {
+function buildForest(pts, group, avoid = []) {
   const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
   const minX = Math.min(...xs) - 45, maxX = Math.max(...xs) + 45, minZ = Math.min(...zs) - 30, maxZ = Math.max(...zs) + 10;
   const coarse = pts.filter((_, i) => i % 2 === 0);
@@ -94,6 +94,7 @@ function buildForest(pts, group) {
     const d = distToLine(coarse, x, z);
     if (d < 6.5 || d > 45) continue;
     if (z > 8 && Math.abs(x) < 12) continue; // nicht auf den Hof
+    if (avoid.some((a) => Math.hypot(a.x - x, a.z - z) < 9)) continue; // Häuser frei halten
     const roll = Math.random();
     if (roll < 0.06) kinds.rocksM.push({ x, z, s: rnd(1.4, 2.4), r: rnd(0, 6) });
     else if (roll < 0.1) kinds.rocksS.push({ x, z, s: rnd(1.5, 2.5), r: rnd(0, 6) });
@@ -160,15 +161,18 @@ export function createWorld(scene) {
   const group = new THREE.Group();
   scene.add(group);
   let reindeer = null, rd = null;
+  let houses = [], markers = [];
 
   return {
     // Landschaft passend zur Strecke aufbauen (einmal pro Fahrt)
     build(route) {
       group.clear();
       const S = route.samples;
+      houses = [];
+      for (const m of markers) group.remove(m);
+      markers = [];
       const pts = centerline(S);
       group.add(buildRoad(pts));
-      buildForest(pts, group);
       // Dorf rund um den Haltepunkt
       const end = S[S.length - 1];
       const fx = -Math.sin(end.th), fz = -Math.cos(end.th), rx = Math.cos(end.th), rz = -Math.sin(end.th);
@@ -177,7 +181,9 @@ export function createWorld(scene) {
       for (const along of [-20, -6, 22, 36]) for (const side of [-1, 1]) {
         const [hx, hz] = at(along, side * rnd(11, 13));
         // Haustür zur Straße
-        cabin(group, hx, hz, end.th + (side > 0 ? Math.PI / 2 : -Math.PI / 2), k++);
+        const rot = end.th + (side > 0 ? Math.PI / 2 : -Math.PI / 2);
+        cabin(group, hx, hz, rot, k++);
+        houses.push({ x: hx, z: hz, door: { x: Math.sin(rot), z: Math.cos(rot) } }); // Blickrichtung der Haustür
       }
       const place = (key, along, off, s, r = 0) => {
         const m = model(key);
@@ -196,6 +202,9 @@ export function createWorld(scene) {
       place('presentBRound', 8.4, 11.6, 1.6);
       // Laternen am Straßenrand
       for (let a = -30; a <= 40; a += 10) for (const side of [-1, 1]) place('lantern', a + (side > 0 ? 5 : 0), side * 4.8, 1.7);
+
+      // Wald zuletzt, damit vor Häusern und Dorfplatz keine Bäume stehen
+      buildForest(pts, group, [...houses, { x: end.x + fx * 9 + rx * 10, z: end.z + fz * 9 + rz * 10 }]);
 
       // Rentier: kommt von links und läuft vor dem LKW über die Straße
       reindeer = makeKenneyReindeer();
@@ -221,5 +230,46 @@ export function createWorld(scene) {
       reindeer.look(e >= 1);
     },
     hide() { group.visible = false; },
+    // Häuser im Dorf (Weltkoordinaten) – für die Auslieferung
+    get houses() { return houses; },
+    get markCount() { return markers.filter((m) => m.isSprite).length; },
+    // Haus glücklich/traurig markieren: Schild über dem Dach, glücklich mit warmem Licht
+    mark(i, happy, label) {
+      const h = houses[i];
+      if (!h) return;
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = happy ? '#f7c04a' : '#c9c6db';
+      g.beginPath(); g.roundRect(8, 8, 496, 240, 60); g.fill();
+      g.fillStyle = '#3d3a4b';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '600 96px "Fredoka", system-ui, sans-serif';
+      g.fillText(happy ? '★' : '☹', 256, 86);
+      g.font = '600 52px "Fredoka", system-ui, sans-serif';
+      g.fillText(label, 256, 186);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false }));
+      sp.scale.set(4.2, 2.1, 1);
+      sp.position.set(h.x, Y + 7.6, h.z);
+      sp.renderOrder = 20;
+      sp.userData.pop = 0;
+      group.add(sp);
+      markers.push(sp);
+      if (happy) {
+        const light = new THREE.PointLight('#ffc66b', 25, 14, 1.5);
+        light.position.set(h.x, Y + 3.5, h.z);
+        group.add(light);
+        markers.push(light);
+      }
+    },
+    // Schilder „aufploppen“ lassen
+    tick(dt) {
+      for (const m of markers) if (m.isSprite && m.userData.pop < 1) {
+        m.userData.pop = Math.min(1, m.userData.pop + dt * 3);
+        const k = m.userData.pop, s = k < 0.7 ? k / 0.7 * 1.15 : 1.15 - (k - 0.7) / 0.3 * 0.15;
+        m.scale.set(4.2 * s, 2.1 * s, 1);
+      }
+    },
   };
 }

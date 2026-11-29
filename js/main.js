@@ -8,6 +8,7 @@ import { loadModels } from './assets.js';
 import { createCrash } from './crash.js';
 import { createRace } from './race.js';
 import { makeElf } from './santa.js';
+import { createDelivery } from './delivery.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -95,7 +96,8 @@ function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   const top = $('.views').getBoundingClientRect().bottom + 4;
-  const bottom = $('.tray').getBoundingClientRect().top - (selbar.hidden ? $('.stats') : selbar).offsetHeight + 4;
+  const anchor = $('.feed').hidden ? $('.tray') : $('.feed');
+  const bottom = anchor.getBoundingClientRect().top - (selbar.hidden ? $('.stats') : selbar).offsetHeight + 4;
   const c = (top + bottom) / 2;
   const free = Math.max(120, bottom - top);
   const fullH = 2 * Math.max(c, h - c);
@@ -261,9 +263,11 @@ function freeSpot(good) {
 
 function autoPlace(goodId) {
   if (race?.active && !race.allow(goodId)) return toast(race.phase === 'loading' ? 'Davon ist nichts mehr übrig.' : 'Gleich geht’s los …');
+  if (delivery?.active && !delivery.allow(goodId)) return toast('Moment, der Stapler kommt gerade …');
   const s = freeSlot(GOODS_BY_ID[goodId]);
   if (!s) return toast(GOODS_BY_ID[goodId].base === 'none' ? 'Dafür ist kein Platz mehr am Boden.' : 'Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
   const p = cargo.add(goodId, { x: s.x, y: 0, z: s.z, rot: s.rot || 0 });
+  delivery?.placed(p);
   setTimeout(() => audio.thud(p.good.mass), 250);
   select(p);
   changed();
@@ -321,6 +325,7 @@ function endDrag() {
   drag = null;
   ghost.visible = false;
   if (!place || place.out) {
+    if (!isNew) delivery?.removed(p);
     cargo.remove(p);
   } else if (!place.valid) {
     toast(place.reason);
@@ -328,6 +333,7 @@ function endDrag() {
     else cargo.dropAt(p, from, rot);
   } else {
     cargo.dropAt(p, { x: place.x, y: place.y + 0.002, z: place.z }, rot);
+    if (isNew) delivery?.placed(p);
     setTimeout(() => audio.thud(p.good.mass), 120);
     praise();
     select(p);
@@ -339,6 +345,12 @@ canvas.addEventListener('pointerdown', (e) => {
   if (drive.active || drag) return;
   const p = pickPallet(e.clientX, e.clientY);
   pending = { kind: 'pallet', p, x: e.clientX, y: e.clientY, id: e.pointerId };
+});
+$('.feed .cur').addEventListener('pointerdown', (e) => {
+  const good = e.currentTarget.dataset.good;
+  if (!good || drive.active || drag) return;
+  if (!delivery.allow(good)) { toast('Moment, der Stapler kommt gerade …'); return; }
+  pending = { kind: 'card', good, x: e.clientX, y: e.clientY, id: e.pointerId };
 });
 tray.addEventListener('pointerdown', (e) => {
   const card = e.target.closest('.card');
@@ -385,7 +397,8 @@ function select(p) {
   if (!selected) return;
   selected.mesh.userData.sel.visible = true;
   const g = selected.good;
-  $('.selname').innerHTML = `${g.name} · ${fmt(g.mass)} kg <small>– ${g.note}</small>`;
+  const fam = delivery?.familyOf(selected);
+  $('.selname').innerHTML = `${g.name}${fam ? ` für Familie ${fam}` : ''} · ${fmt(g.mass)} kg <small>– ${g.note}</small>`;
   selbar.querySelector('[data-tool="matte"]').setAttribute('aria-pressed', String(selected.matte));
   selbar.querySelector('[data-tool="strap"]').setAttribute('aria-pressed', String(selected.strap));
 }
@@ -393,7 +406,7 @@ selbar.addEventListener('click', (e) => {
   const tool = e.target.closest('button')?.dataset.tool;
   const p = selected;
   if (!tool || !p) return;
-  if (tool === 'delete') { cargo.remove(p); select(null); changed(); return; }
+  if (tool === 'delete') { delivery?.removed(p); cargo.remove(p); select(null); changed(); return; }
   if (tool === 'matte') {
     cargo.setMatte(p, !p.matte);
     p.body.wakeUp();
@@ -424,7 +437,7 @@ const helpDlg = $('dialog.help');
 document.querySelector('.acts').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'help') helpDlg.showModal();
-  if (act === 'new' && !race?.active) { select(null); cargo.clear(); changed(); }
+  if (act === 'new' && !race?.active) { resetForRace(); delivery.start(); }
   if (act === 'random' && !race?.active) randomLoad();
   if (act === 'music') {
     audio.unlock();
@@ -477,11 +490,17 @@ function updateStats() {
   $('.go').disabled = !cargo.pallets.length;
   $('.places .of').textContent = race?.active ? Object.values(race.order).reduce((x, y) => x + y, 0) : 18;
   if (race?.active) {
+    tray.hidden = false;
     refreshTray();
     const left = race.totalLeft();
     $('.go').textContent = left > 0 ? `Noch ${left} Paletten …` : 'Fertig! ⏱';
     $('.go').disabled = left > 0 || race.phase !== 'loading';
+  } else if (delivery?.active) {
+    const n = delivery.remainingCount();
+    $('.go').textContent = n > 0 ? `Losfahren – ${n} bleiben da` : 'Alles drin – los, Weihnachtsmann!';
+    tray.hidden = true;
   } else {
+    tray.hidden = false;
     $('.go').textContent = 'Fertig – los, Weihnachtsmann!';
   }
 }
@@ -537,6 +556,7 @@ $('.go').addEventListener('click', () => {
   const r = drive.start();
   if (!r.ok) { say(r.reason); return; }
   if (race?.active) race.stopClock();
+  if (delivery.active) delivery.depart();
   world.build(r.route);
   crash.clear();
   rec = { events: [], first: -1, slowmoDone: false };
@@ -580,6 +600,7 @@ function onDriveFrame(info) {
 
 let lastReport = null;
 function showReport(rep) {
+  if (delivery?.active && !race?.active) { deliverCeremony(rep); return; }
   lastReport = rep;
   if (race?.active) {
     app.classList.remove('driving');
@@ -707,7 +728,7 @@ function frame(now) {
 
   // Kamera weich nachführen
   const focusId = slowmo?.focus;
-  const g = ceremonyCam ? ceremonyCam : focusId != null
+  const g = villageCam ? villageCam : ceremonyCam ? ceremonyCam : focusId != null
     ? focusPose(focusId)
     : chase && lastDrive ? chasePose(lastDrive) : goal;
   if (g && cut) { camPos.copy(g.pos); camTarget.copy(g.target); cut = false; }
@@ -724,6 +745,8 @@ function frame(now) {
   for (const e of elves) if (e.group.visible) e.update(dt, now / 1000);
   truck.driver.update(dt, now / 1000);
   if (chase && !drive.active) world.reindeer(1, now / 1000);
+  delivery.tick(dt, now / 1000);
+  world.tick(dt);
   // Probe-Lichter funkeln
   const tw = 0.55 + 0.45 * Math.sin(now / 260);
   for (const p of cargo.pallets) if (p.good.look === 'lights') {
@@ -816,21 +839,81 @@ const race = createRace({ cargo, onReset: resetForRace, say, audio, refreshTray:
 const turnDlg = $('dialog.race-turn');
 $('[data-act="race"]').addEventListener('click', () => { audio.unlock(); race.open(); });
 $('[data-act="race-cancel"]').addEventListener('click', () => $('dialog.race-setup').close());
-$('[data-act="race-begin"]').addEventListener('click', () => race.begin());
+$('[data-act="race-begin"]').addEventListener('click', () => { delivery.stop(); app.classList.remove('delivering'); race.begin(); });
 turnDlg.querySelector('[data-act="next"]').addEventListener('click', () => race.next());
 turnDlg.addEventListener('cancel', (e) => e.preventDefault());
 $('[data-act="race-rematch"]').addEventListener('click', () => race.rematch());
 $('.race-hud').addEventListener('click', () => { if (confirm('Wettladen abbrechen?')) race.quit(); });
-$('[data-act="race-quit"]').addEventListener('click', () => race.quit());
+$('[data-act="race-quit"]').addEventListener('click', () => { race.quit(); app.classList.add('delivering'); delivery.start(); });
 $('dialog.race-end').addEventListener('cancel', (e) => { e.preventDefault(); race.quit(); });
+
+// --- Lieferrunde (Gabelstapler + Ausliefern) ----------------------------------------
+const delivery = createDelivery({ scene, onChange: () => updateStats(), say, audio, world });
+let villageCam = null;
+const deliveryDlg = $('dialog.delivery-end');
+function deliverCeremony(rep) {
+  app.classList.remove('driving');
+  hud.hidden = true;
+  audio.engine(0);
+  audio.duck(false);
+  const res = delivery.results(rep);
+  app.classList.add('ceremony');
+  const houses = world.houses;
+  // Kamera hoch über das Dorf
+  const c = houses.reduce((a, h) => a.add(new THREE.Vector3(h.x, 0, h.z)), new THREE.Vector3()).multiplyScalar(1 / Math.max(1, houses.length));
+  const back = new THREE.Vector3(truck.root.position.x, 0, truck.root.position.z).sub(c).normalize();
+  villageCam = { pos: c.clone().addScaledVector(back, 30).add(new THREE.Vector3(0, 22, 0)), target: c.clone() };
+  cut = true;
+  chase = false;
+  let i = 0;
+  const step = () => {
+    if (i >= res.length) {
+      const happy = res.filter((r) => r.happy).length;
+      deliveryDlg.querySelector('.title').textContent = happy === res.length ? '🎄 Alle Familien sind glücklich!' : happy ? `${happy} von ${res.length} Familien glücklich` : 'Oh je – niemand ist glücklich';
+      deliveryDlg.querySelector('.summary').textContent = happy === res.length ? 'Ho ho ho – perfekt geliefert, Wichtel!' : 'Was gefehlt hat oder kaputt war:';
+      deliveryDlg.querySelector('.fams').innerHTML = res.map((r) => `<li class="${r.happy ? 'happy' : ''}"><span class="ic">${r.happy ? '★' : '☹'}</span><span>Familie ${r.name}<small>${r.happy ? r.items.join(', ') : r.why.join(', ')}</small></span></li>`).join('');
+      if (happy === res.length) { audio.fanfare(); santa.cheer(); } else if (happy < res.length / 2) audio.ohno();
+      deliveryDlg.showModal();
+      return;
+    }
+    const r = res[i];
+    // Kamera vor das Haus (von der Straßenseite), dann Schild aufploppen lassen
+    const h = houses[i];
+    if (h) {
+      // gerade vor die Haustür, mit Abstand und etwas erhöht
+      villageCam = {
+        pos: new THREE.Vector3(h.x + h.door.x * 21, 7.5, h.z + h.door.z * 21),
+        target: new THREE.Vector3(h.x, 2.6, h.z),
+      };
+      cut = true;
+    }
+    world.mark(i, r.happy, `Familie ${r.name}`);
+    if (r.happy) audio.tick?.(true); else audio.bump();
+    i++;
+    setTimeout(step, 1100);
+  };
+  setTimeout(step, 900);
+}
+function newRound() {
+  deliveryDlg.close();
+  app.classList.remove('ceremony');
+  villageCam = null;
+  resetForRace();
+  delivery.start();
+  say('Der Gabelstapler bringt die nächste Ladung!');
+}
+deliveryDlg.querySelector('[data-act="new-round"]').addEventListener('click', newRound);
+deliveryDlg.querySelector('[data-act="photo2"]').addEventListener('click', takePhoto);
+deliveryDlg.addEventListener('cancel', (e) => { e.preventDefault(); newRound(); });
 
 // --- Start -------------------------------------------------------------------
 resize();
 setView('rampe', true);
-try {
-  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
-  if (Array.isArray(saved)) cargo.restore(saved);
-} catch { /* leer starten */ }
+// Testbranch: Lieferrunde mit Gabelstapler ist der Standard (mit ?frei der alte Sandkasten)
+if (!new URLSearchParams(location.search).has('frei')) {
+  app.classList.add('delivering');
+  delivery.start();
+}
 updateStats();
 app.classList.remove('loading');
 requestAnimationFrame(frame);
@@ -842,7 +925,7 @@ else setTimeout(() => say('Ho ho ho, da bist du ja, mein Wichtel! Hilfst du mir 
 // für Tests
 window.__goods = GOODS_BY_ID;
 window.__lyt = {
-  cargo, drive, placement, autoPlace, randomLoad, setView,
+  cargo, drive, placement, autoPlace, randomLoad, setView, delivery, world,
   get driveIndex() { return lastDrive?.index ?? -1; },
   race,
   get slowmo() { return !!slowmo; },

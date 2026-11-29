@@ -4,6 +4,11 @@ Spielzeug fürs Telefon: Die Spielerin ist **Wichtel** und hilft dem **Weihnacht
 mit Winter- und Weihnachtsware auf Europaletten zu beladen. Dann fährt er los, und ein Bericht zeigt,
 ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf dem Handy.
 
+> **Testbranch `claude/gabelstapler-auslieferung`:** Hier ist die *Lieferrunde* Standard (Experiment, 11/2026):
+> Ware kommt per Gabelstapler einzeln (Vorschau + 1 Parkplatz, „dalassen“ wenn nichts passt), jedes Teil gehört
+> einer Familie im Dorf; nach der Fahrt Haus für Haus ★/☹ (`js/delivery.js`). Mit `?frei` in der Adresse gibt es
+> den alten Sandkasten. Ob das in den Hauptstand kommt, entscheidet die Auftraggeberin nach dem Test.
+
 ## Leitplanken (bewusst entschieden – nicht ohne Rückfrage ändern)
 
 - **Standard = Sandkasten:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck, freies Beladen ohne
@@ -48,7 +53,7 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - Three.js 0.170 und Rapier 0.14 per Import-Map von jsDelivr (feste Versionen).
 - `js/goods.js` Katalog · `js/looks.js` Optik der Waren · `js/truck.js` LKW (Laderaum, Fahrerhaus, Räder) ·
   `js/santa.js` Weihnachtsmann & Rentier · `js/world.js` Landschaft · `js/route.js` Fahrstrecke ·
-  `js/scene.js` Szene/Licht/Kamera · `js/crash.js` Bruch-Effekte · `js/race.js` Wettladen · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
+  `js/scene.js` Szene/Licht/Kamera · `js/crash.js` Bruch-Effekte · `js/race.js` Wettladen · `js/delivery.js` Lieferrunde (Testbranch) · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
   `js/main.js` Bedienung.
 - Die Physik rechnet im LKW-System; alles, was mitfährt, hängt an `truck.root`. Beim Laden steht der LKW
   unbewegt an der Rampe (Welt = LKW-Koordinaten).
@@ -59,6 +64,6 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 ## Testen
 
 `npm install` (lokale Bibliothekskopien), dann `npm test`. Playwright liefert die Dateien per `route()` aus,
-kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks|crash|race` (`looks` macht auch Bilder während der Fahrt).
+kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks|crash|race|regress|delivery` (`looks` macht auch Bilder während der Fahrt).
 Software-Rendering im Testbrowser ist langsam (~4 fps); Fahrten dauern dort entsprechend länger.
 Vor dem Push Screenshots in `tests/out/` ansehen.

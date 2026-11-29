@@ -12,7 +12,7 @@ const PAYLOAD = 9000;
 const PALLETS = 14, PAIRS = 3, SPECIALS = 3;
 // Platzrechnung (Stellplätze à 0,8 × 1,2 m): ohne Stapeln 14 + 5 (Schlitten 2, Zuckerstange 2, Schneemann 1) = 19 > 18,
 // mit den drei Stapeln 11 + 5 = 16 ≤ 18.
-function makeOrder() {
+export function makeOrder() {
   const pool = ['geschenke', 'kugeln', 'tannen', 'salz', 'lebkuchen', 'gluehwein', 'lichter', 'schlitten', 'kerzen', 'heu'];
   const weights = { geschenke: 3, kugeln: 2, tannen: 2, salz: 1, lebkuchen: 2, gluehwein: 1.5, lichter: 2, schlitten: 1.5, kerzen: 2, heu: 1.2 };
   const pick = () => {

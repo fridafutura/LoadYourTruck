@@ -131,6 +131,7 @@ export function createDrive(cargo, truck, hooks = {}) {
     const out = [...state.incidents];
     const groups = { bruch: [], kipp: [], rutsch: [], tuer: [] };
     let ok = 0;
+    const status = new Map(); // je Palette: ok | kaputt | umgekippt
     for (const p of cargo.pallets) {
       const s = state.start.get(p.id);
       if (!s) continue;
@@ -141,6 +142,7 @@ export function createDrive(cargo, truck, hooks = {}) {
       if (up < 0.85) { groups.kipp.push(name); fine = false; } else if (s.maxMoved > 0.15) groups.rutsch.push(name);
       if (state.doorTouch.has(p.id) && up >= 0.85) groups.tuer.push(name);
       if (fine) ok++;
+      status.set(p.id, fine ? 'ok' : (up < 0.85 ? 'umgekippt' : 'kaputt'));
     }
     const list = (a) => a.join(', ');
     if (groups.bruch.length) out.push({ kind: 'bad', icon: '💥', text: `Es hat gescheppert (${groups.bruch.length})`, sub: `${list(groups.bruch)}. Zerbrechliches mag keine Lücke davor.` });
@@ -154,7 +156,7 @@ export function createDrive(cargo, truck, hooks = {}) {
       rutsch: groups.rutsch.length,
       tuer: groups.tuer.length,
     };
-    return { items: out, ok, total: cargo.pallets.length, counts };
+    return { items: out, ok, total: cargo.pallets.length, counts, status };
   }
 
   return { start, tick, afterStep, get active() { return !!state; }, get route() { return route; } };

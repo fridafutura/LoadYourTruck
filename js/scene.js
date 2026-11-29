@@ -107,7 +107,8 @@ function buildSnow(scene) {
 // --- Kamera-Ansichten -------------------------------------------------------
 // dir: Blickrichtung zur Kamera hin, half: benötigte halbe Breite/Höhe im Bild
 const VIEWS = {
-  rampe: { dir: new THREE.Vector3(0, 0.62, 1).normalize(), target: new THREE.Vector3(0, 0.5, -0.2), half: [1.75, 3.0] },
+  // etwas weiter gefasst, damit Rampe und Gabelstapler mit ins Bild passen
+  rampe: { dir: new THREE.Vector3(0, 0.62, 1).normalize(), target: new THREE.Vector3(0, 0.4, 0.9), half: [2.2, 4.1] },
   oben: { dir: new THREE.Vector3(0, 1, 0.18).normalize(), target: new THREE.Vector3(0, 0, 0), half: [1.55, 3.9] },
   seite: { dir: new THREE.Vector3(1, 0.55, 0.35).normalize(), target: new THREE.Vector3(0, 0.6, -0.4), half: [4.6, 2.2] },
 };

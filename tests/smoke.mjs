@@ -32,7 +32,7 @@ await page.route('**/*', async (route) => {
 });
 
 const mode = process.argv[2] || 'basic';
-await page.goto('http://lyt.test/');
+await page.goto(mode === 'delivery' ? 'http://lyt.test/' : 'http://lyt.test/?frei');
 await page.waitForFunction(() => window.__lyt, null, { timeout: 30000 });
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${OUT}/s1-help.png` });
@@ -225,6 +225,33 @@ if (mode === 'regress') {
   await page.click('.go');
   await page.waitForTimeout(1500);
   console.log('Fahrt gestartet:', await page.evaluate(() => window.__lyt.drive.active), 'Toast:', await page.locator('.toast').innerText());
+}
+if (mode === 'delivery') {
+  // Lieferrunde: alles per Antippen laden, was der Stapler bringt; was nicht passt, parken/dalassen
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/d1-stapler.png` });
+  for (let k = 0; k < 30; k++) {
+    const cur = await page.evaluate(() => window.__lyt.delivery.current?.good);
+    if (!cur) break;
+    await page.waitForFunction(() => { const d = window.__lyt.delivery; return !d.current || d.allow(d.current.good); }, null, { timeout: 20000 });
+    const before = await page.evaluate(() => window.__lyt.cargo.pallets.length);
+    await page.click('.feed .cur');
+    await page.waitForTimeout(250);
+    const after = await page.evaluate(() => window.__lyt.cargo.pallets.length);
+    if (after === before) { await page.click('[data-act="leave"]'); await page.waitForTimeout(200); }
+    if (k === 4) await page.screenshot({ path: `${OUT}/d2-laden.png` });
+  }
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/d3-geladen.png` });
+  console.log('Knopf:', await page.locator('.go').innerText(), 'geladen:', await page.evaluate(() => window.__lyt.cargo.pallets.length), 'dagelassen:', await page.evaluate(() => window.__lyt.delivery.left.length));
+  await page.click('.go');
+  await page.waitForFunction(() => window.__lyt.world.markCount >= 2, null, { timeout: 600000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/d35-haus.png` });
+  await page.waitForSelector('dialog.delivery-end[open]', { timeout: 600000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/d4-dorf.png` });
+  console.log(await page.locator('dialog.delivery-end').innerText());
 }
 if (mode === 'eval') {
   // Szenario per Skript: argv[3] = JSON-Liste

@@ -252,4 +252,34 @@ dialog .name input {
 .race-end .table .win { background: var(--amber); }
 .race-end .table .win span { color: var(--text); }
 
-#app.ceremony .views, #app.ceremony .race-hud { visibility: hidden; }
+#app.ceremony .views, #app.ceremony .race-hud, #app.ceremony .race-chip, #app.ceremony .dock { visibility: hidden; }
+
+/* --- Lieferrunde mit Gabelstapler (Testbranch) ---------------------------------- */
+.feed { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; padding: 0 12px; }
+.feed[hidden] { display: none; }
+.feed .cur {
+  width: auto; flex-direction: row; justify-content: flex-start; gap: 10px; padding: 10px 12px; min-height: 78px;
+  border: 3px solid var(--amber) !important; touch-action: none;
+}
+.feed .cur .sw { width: 52px; height: 52px; flex: 0 0 52px; }
+.feed .cur .sw svg { width: 34px; height: 34px; }
+.feed .txt { display: flex; flex-direction: column; align-items: flex-start; text-align: left; font-size: 15px; line-height: 1.2; }
+.feed .txt small { color: var(--muted); font-size: 12px; font-weight: 500; }
+.feed .cur.empty { border-color: var(--green) !important; }
+.feed .side { display: grid; grid-template-rows: 1fr 1fr; gap: 6px; }
+.feed .next, .feed .park {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 12px; border: 0;
+  background: var(--panel); box-shadow: var(--press); font-size: 13px; text-align: left; position: relative;
+}
+.feed .next > small, .feed .park > small { position: absolute; top: 2px; right: 8px; font-size: 10px; color: var(--muted); }
+.feed .next .sw, .feed .park .sw { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; flex: 0 0 26px; }
+.feed .next .sw svg, .feed .park .sw svg { width: 18px; height: 18px; }
+.feed .park { border: 2px dashed #c9c6db; }
+.feed .leave { grid-column: 1 / -1; border: 0; background: none; color: var(--muted); font-size: 13px; text-decoration: underline; padding: 2px; }
+.feed .leave[hidden] { display: none; }
+#app.delivering [data-act="random"] { display: none; }
+.delivery-end .fams { list-style: none; padding: 0 !important; max-height: 38vh; overflow-y: auto; }
+.delivery-end .fams li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 12px; background: #efedf6; margin: 6px 0; }
+.delivery-end .fams li.happy { background: #fdf0cf; }
+.delivery-end .fams .ic { font-size: 18px; }
+.delivery-end .fams small { display: block; color: var(--muted); }
