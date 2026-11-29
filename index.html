@@ -34,6 +34,9 @@
       </nav>
     </header>
 
+    <button type="button" class="race-chip" data-act="race">🏁 Wettladen</button>
+    <div class="race-hud" hidden><span class="who"></span><span class="time">0:00,0</span><span class="left"></span></div>
+    <div class="countdown" hidden></div>
     <div class="views" role="group" aria-label="Blickwinkel">
       <button type="button" data-view="rampe" aria-pressed="true">Rampe</button>
       <button type="button" data-view="oben" aria-pressed="false">Oben</button>
@@ -57,7 +60,7 @@
         </div>
         <div class="stat places">
           <span class="label">Paletten</span>
-          <span class="value"><b class="n">0</b> / 18</span>
+          <span class="value"><b class="n">0</b> / <span class="of">18</span></span>
         </div>
       </div>
 
@@ -98,6 +101,38 @@
         <button type="button" data-act="replay">🔁 Nochmal</button>
         <button type="button" data-act="photo">📷 Foto</button>
         <button type="button" data-act="back" class="primary">Neu laden</button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet race-setup">
+      <h2>🏁 Wer lädt schneller?</h2>
+      <p>Ihr ladet nacheinander <b>dieselbe Ware</b> in den LKW – das Handy wandert dazwischen weiter. Danach fährt der Weihnachtsmann jede Ladung einmal Probe.</p>
+      <p><b>Es zählt:</b> Ladezeit + Strafsekunden für alles, was bei der Fahrt passiert (kaputt +15 s, gerutscht +3 s). Hetzen lohnt sich also nur, wenn trotzdem alles hält!</p>
+      <p>Tipp: Es ist mehr Ware als Bodenplatz – ein paar Paletten müsst ihr stapeln.</p>
+      <label class="name">Wichtel 1 <input name="p1" maxlength="16" autocomplete="off"></label>
+      <label class="name">Wichtel 2 <input name="p2" maxlength="16" autocomplete="off"></label>
+      <div class="row">
+        <button type="button" data-act="race-cancel">Abbrechen</button>
+        <button type="button" data-act="race-begin" class="primary">Los geht’s!</button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet race-turn">
+      <h2 class="title"></h2>
+      <div class="lines"></div>
+      <div class="row">
+        <button type="button" data-act="replay">🔁 Nochmal</button>
+        <button type="button" data-act="next" class="primary"></button>
+      </div>
+    </dialog>
+
+    <dialog class="sheet race-end">
+      <h2 class="title"></h2>
+      <p class="summary"></p>
+      <div class="table"></div>
+      <div class="row">
+        <button type="button" data-act="race-quit">Fertig</button>
+        <button type="button" data-act="race-rematch" class="primary">Revanche!</button>
       </div>
     </dialog>
 

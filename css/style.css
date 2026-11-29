@@ -206,3 +206,48 @@ dialog .primary { background: var(--green) !important; color: #fff; box-shadow: 
 @media (min-width: 760px) {
   .dock { left: 50%; transform: translateX(-50%); width: 560px; border-radius: 18px 18px 0 0; }
 }
+
+/* --- Wettladen ----------------------------------------------------------- */
+.race-chip {
+  position: absolute; left: 12px; top: calc(env(safe-area-inset-top) + 52px);
+  border: 0; border-radius: 999px; padding: 8px 14px; font-weight: 600; font-size: 14px;
+  background: var(--panel); color: var(--text); box-shadow: var(--press);
+}
+#app.loading .race-chip, #app.driving .race-chip, #app.racing .race-chip { visibility: hidden; }
+#app.racing [data-act="random"], #app.racing [data-act="new"] { opacity: 0.35; pointer-events: none; }
+.race-hud {
+  position: absolute; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 50px);
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  background: var(--panel); border-radius: 16px; padding: 6px 16px 8px; box-shadow: var(--press); cursor: pointer;
+}
+.race-hud .who { font-size: 12px; color: var(--muted); font-weight: 600; }
+.race-hud .time { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.race-hud .left { font-size: 12px; color: var(--muted); }
+#app.racing .views { top: calc(env(safe-area-inset-top) + 130px); }
+.countdown {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: 120px; font-weight: 600; color: #fff; text-shadow: 0 6px 0 rgba(61, 58, 75, 0.35); z-index: 6;
+}
+.countdown[hidden] { display: none; }
+.countdown.pop { animation: pop 0.6s ease-out; }
+@keyframes pop { 0% { transform: scale(0.3); opacity: 0; } 30% { transform: scale(1.15); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+.card .left-badge {
+  position: absolute; top: 4px; right: 4px; min-width: 22px; padding: 1px 6px; border-radius: 999px;
+  background: var(--red); color: #fff; font-size: 12px; font-weight: 600;
+}
+.card { position: relative; }
+.card.used-up { opacity: 0.35; }
+.card[hidden] { display: none !important; }
+dialog .name { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; font-weight: 600; }
+dialog .name input {
+  flex: 1; max-width: 60%; font: inherit; padding: 9px 12px; border-radius: 12px; border: 2px solid #e1def0; background: #fff; color: var(--text);
+}
+.race-turn .lines div, .race-end .table div {
+  display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 12px; background: #efedf6; margin: 6px 0;
+}
+.race-turn .lines .sum { background: var(--amber); font-size: 18px; }
+.race-end .table div span { flex: 1; text-align: right; color: var(--muted); }
+.race-end .table div .n { text-align: left; color: var(--text); font-weight: 600; }
+.race-end .table div b { flex: 1; text-align: right; }
+.race-end .table .win { background: var(--amber); }
+.race-end .table .win span { color: var(--text); }

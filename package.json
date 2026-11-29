@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Paletten mit Winter- und Weihnachtsware in den LKW laden, losfahren und sehen, was passiert.",
   "scripts": {
-    "test": "node tests/smoke.mjs basic && node tests/smoke.mjs tools && node tests/smoke.mjs crash"
+    "test": "node tests/smoke.mjs basic && node tests/smoke.mjs tools && node tests/smoke.mjs crash && node tests/smoke.mjs race"
   },
   "repository": {
     "type": "git",

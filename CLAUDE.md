@@ -6,8 +6,12 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 
 ## Leitplanken (bewusst entschieden – nicht ohne Rückfrage ändern)
 
-- **Kein Stress:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck. Der Bericht ist freundlich.
-- **Freies Beladen:** kein Wunschzettel, keine Aufträge, keine Pflichtware – der Wichtel lädt, was er will (entschieden 11/2026).
+- **Standard = Sandkasten:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck, freies Beladen ohne
+  Pflichtware. Der Bericht ist freundlich. (entschieden 11/2026)
+- **Zusatzmodus „Wettladen“** (`js/race.js`, entschieden 11/2026, Idee der Tochter der Auftraggeberin):
+  zu zweit abwechselnd am selben Handy, beide laden denselben Auftrag (18 Bodenpaletten + 2–3 zum Stapeln,
+  immer lösbar). Wertung = Ladezeit + Strafsekunden (kaputt +15 s, gerutscht/an der Tür +3 s).
+  Countdown und Stoppuhr gibt es nur hier.
 - **Spielerisch statt Physikkurs:** Matte und Gurte sind Werkzeuge, aber **keine** Physik-Erklärungen in der
   Oberfläche (keine Reibwerte, g-Kräfte, Schwerpunkt, Normen). Tipps kurz und augenzwinkernd (entschieden 11/2026).
 - **Echte Fahrt:** Der LKW fährt sichtbar durch eine Winterlandschaft (Kamera folgt), Strecke in `js/route.js`:
@@ -36,7 +40,7 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - Three.js 0.170 und Rapier 0.14 per Import-Map von jsDelivr (feste Versionen).
 - `js/goods.js` Katalog · `js/looks.js` Optik der Waren · `js/truck.js` LKW (Laderaum, Fahrerhaus, Räder) ·
   `js/santa.js` Weihnachtsmann & Rentier · `js/world.js` Landschaft · `js/route.js` Fahrstrecke ·
-  `js/scene.js` Szene/Licht/Kamera · `js/crash.js` Bruch-Effekte · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
+  `js/scene.js` Szene/Licht/Kamera · `js/crash.js` Bruch-Effekte · `js/race.js` Wettladen · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
   `js/main.js` Bedienung.
 - Die Physik rechnet im LKW-System; alles, was mitfährt, hängt an `truck.root`. Beim Laden steht der LKW
   unbewegt an der Rampe (Welt = LKW-Koordinaten).
@@ -47,6 +51,6 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 ## Testen
 
 `npm install` (lokale Bibliothekskopien), dann `npm test`. Playwright liefert die Dateien per `route()` aus,
-kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks|crash` (`looks` macht auch Bilder während der Fahrt).
+kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks|crash|race` (`looks` macht auch Bilder während der Fahrt).
 Software-Rendering im Testbrowser ist langsam (~4 fps); Fahrten dauern dort entsprechend länger.
 Vor dem Push Screenshots in `tests/out/` ansehen.

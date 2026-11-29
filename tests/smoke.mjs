@@ -157,6 +157,52 @@ if (mode === 'crash') {
   await page.screenshot({ path: `${OUT}/c4-bericht.png` });
   console.log(await page.locator('.incidents').innerText());
 }
+if (mode === 'race') {
+  // Wettladen: zwei Durchgänge, der zweite absichtlich mit Lücken
+  await page.click('[data-act="race"]');
+  await page.fill('dialog.race-setup [name=p1]', 'Mia');
+  await page.fill('dialog.race-setup [name=p2]', 'Mama');
+  await page.screenshot({ path: `${OUT}/r0-setup.png` });
+  await page.click('[data-act="race-begin"]');
+  for (const [turn, gap] of [[1, 0], [2, 0.25]]) {
+    await page.waitForFunction(() => window.__lyt.race.phase === 'loading', null, { timeout: 30000 });
+    await page.screenshot({ path: `${OUT}/r${turn}-start.png` });
+    await page.evaluate((gap) => {
+      const L = window.__lyt;
+      const order = L.race.order;
+      const tops = (order.stacks || []).map(([, top]) => top);
+      const floor = { ...order };
+      for (const t of tops) floor[t]--;
+      // erst der Boden …
+      for (const [id, n] of Object.entries(floor)) for (let k = 0; k < n; k++) {
+        L.autoPlace(id);
+      }
+      // Durchgang 2: hinterste Reihe etwas Richtung Tür geschoben (dort ist 10 cm Luft)
+      if (gap) for (const p of L.cargo.pallets) { const t = p.body.translation(); if (t.z > 2.4) p.body.setTranslation({ x: t.x, y: t.y, z: t.z + 0.08 }, true); }
+      // … dann die Stapel auf passende Unterlagen
+      const used = new Set();
+      for (const [base, top] of order.stacks || []) {
+        const g = L.cargo.pallets.find((q) => q.good.id === base && !used.has(q.id) && q.body.translation().y < 0.3);
+        if (!g) continue;
+        used.add(g.id);
+        const t = g.body.translation();
+        L.cargo.add(top, { x: t.x, y: 0.144 + g.good.h + 0.03, z: t.z, rot: 0 });
+      }
+    }, gap);
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${OUT}/r${turn}-geladen.png` });
+    console.log('turn', turn, 'left', await page.evaluate(() => window.__lyt.race.totalLeft()), await page.locator('.go').innerText());
+    await page.click('.go');
+    await page.waitForSelector('dialog.race-turn[open]', { timeout: 300000 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${OUT}/r${turn}-ergebnis.png` });
+    console.log(await page.locator('dialog.race-turn').innerText());
+    await page.click('dialog.race-turn [data-act="next"]');
+  }
+  await page.waitForSelector('dialog.race-end[open]', { timeout: 30000 });
+  await page.screenshot({ path: `${OUT}/r9-sieger.png` });
+  console.log(await page.locator('dialog.race-end').innerText());
+}
 if (mode === 'eval') {
   // Szenario per Skript: argv[3] = JSON-Liste
   const list = JSON.parse(process.argv[3]);

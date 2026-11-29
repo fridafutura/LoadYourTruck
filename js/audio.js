@@ -195,6 +195,13 @@ export const audio = {
       o.start(t + i * 0.28); o.stop(t + i * 0.28 + 0.3);
     }
   },
+  // Countdown: kurzes Glöckchen, beim „Los!“ höher und mit Schellen
+  tick(go) {
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    bell(hz(go ? N.C6 : N.G5), t, go ? 0.9 : 0.35, 0.18, sfxGain);
+    if (go) jingle(t, 0.4, sfxGain);
+  },
   fanfare() {
     if (!ctx) return;
     const t = ctx.currentTime;

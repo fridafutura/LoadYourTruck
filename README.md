@@ -13,6 +13,8 @@ Ein Spielzeug fürs Telefon: keine Punkte, keine Level, kein Zeitdruck. Die Fahr
   Landstraße, durch zwei Kurven am Tannenwald bis ins Dorf, wo ein Rentier über die Straße läuft.
 - **Bericht:** wie viele Paletten heil angekommen sind, was gescheppert hat, umgekippt oder gerutscht ist.
   Danach: Foto teilen oder zurück an die Rampe und besser laden.
+- **Wettladen (zu zweit):** Beide laden nacheinander am selben Handy dieselbe Ware. Es gewinnt, wer schneller
+  lädt – aber jede kaputte Palette kostet 15 Strafsekunden, jede gerutschte 3. Hetzen lohnt sich nur, wenn alles hält.
 - **Musik:** „Jingle Bells“ (1857, gemeinfrei) als Glocken und Spieluhr, dazu Geräusche – alles live per
   WebAudio erzeugt, ohne Audiodateien. Abschaltbar mit ♪.
 
@@ -68,7 +70,9 @@ js/route.js   Fahrstrecke und Kräfte
 js/scene.js   Szene, Licht, Schnee, Kamera, Paletten
 js/cargo.js   Physik und Palettenverwaltung
 js/drive.js   Probefahrt und Auswertung
-js/main.js    Bedienung, Platzierung, Oberfläche
+js/crash.js   Bruch-Effekte, Zeitlupe-Daten
+js/race.js    Wettladen zu zweit
+js/main.js    Bedienung, Platzierung, Oberfläche, Aufzeichnung/Wiederholung
 ```
 
 Test im Headless-Chromium (Playwright muss vorhanden sein, `npm install` für die lokalen Bibliothekskopien):

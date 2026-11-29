@@ -6,6 +6,7 @@ import { createDrive, PAYLOAD, fmt } from './drive.js';
 import { audio } from './audio.js';
 import { loadModels } from './assets.js';
 import { createCrash } from './crash.js';
+import { createRace } from './race.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -189,7 +190,22 @@ for (const g of GOODS) {
   card.innerHTML = `<span class="sw" style="background:${g.color}">${iconSVG(g.icon, light ? '#333' : '#fff')}</span>
     <span class="nm">${g.short}</span><span class="kg">${fmt(g.mass)} kg</span>`;
   card.setAttribute('aria-label', `${g.name}, ${fmt(g.mass)} kg`);
+  card.insertAdjacentHTML('beforeend', '<span class="left-badge" hidden></span>');
   tray.append(card);
+}
+// Im Wettladen zeigt die Leiste nur die Auftragsware, mit Restzahl
+function refreshTray() {
+  for (const card of tray.querySelectorAll('.card')) {
+    const id = card.dataset.good;
+    const badge = card.querySelector('.left-badge');
+    if (!race?.active) { card.hidden = false; card.classList.remove('used-up'); badge.hidden = true; continue; }
+    const n = race.order[id] || 0;
+    card.hidden = n === 0;
+    const left = race.remaining(id);
+    badge.hidden = false;
+    badge.textContent = `×${Math.max(0, left)}`;
+    card.classList.toggle('used-up', left <= 0);
+  }
 }
 
 // --- Platzierung -------------------------------------------------------------
@@ -277,6 +293,7 @@ function freeSlot() {
 }
 
 function autoPlace(goodId) {
+  if (race?.active && !race.allow(goodId)) return toast(race.phase === 'loading' ? 'Davon ist nichts mehr übrig.' : 'Gleich geht’s los …');
   const s = freeSlot();
   if (!s) return toast('Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
   const p = cargo.add(goodId, { x: s.x, y: 0.15, z: s.z, rot: 0 });
@@ -355,6 +372,7 @@ canvas.addEventListener('pointerdown', (e) => {
 tray.addEventListener('pointerdown', (e) => {
   const card = e.target.closest('.card');
   if (!card || drive.active || drag) return;
+  if (race?.active && !race.allow(card.dataset.good)) { toast(race.phase === 'loading' ? 'Davon ist nichts mehr übrig.' : 'Gleich geht’s los …'); return; }
   pending = { kind: 'card', good: card.dataset.good, x: e.clientX, y: e.clientY, id: e.pointerId };
 });
 window.addEventListener('pointermove', (e) => {
@@ -435,8 +453,8 @@ const helpDlg = $('dialog.help');
 document.querySelector('.acts').addEventListener('click', (e) => {
   const act = e.target.closest('button')?.dataset.act;
   if (act === 'help') helpDlg.showModal();
-  if (act === 'new') { select(null); cargo.clear(); changed(); }
-  if (act === 'random') randomLoad();
+  if (act === 'new' && !race?.active) { select(null); cargo.clear(); changed(); }
+  if (act === 'random' && !race?.active) randomLoad();
   if (act === 'music') {
     audio.unlock();
     audio.setMusic(!audio.musicOn);
@@ -486,6 +504,15 @@ function updateStats() {
   $('.stat.weight').classList.toggle('over', mass > PAYLOAD);
   $('.places .n').textContent = cargo.pallets.length;
   $('.go').disabled = !cargo.pallets.length;
+  $('.places .of').textContent = race?.active ? Object.values(race.order).reduce((x, y) => x + y, 0) : 18;
+  if (race?.active) {
+    refreshTray();
+    const left = race.totalLeft();
+    $('.go').textContent = left > 0 ? `Noch ${left} Paletten …` : 'Fertig! ⏱';
+    $('.go').disabled = left > 0 || race.phase !== 'loading';
+  } else {
+    $('.go').textContent = 'Fertig – los, Weihnachtsmann!';
+  }
 }
 
 let toastTimer = 0;
@@ -535,8 +562,10 @@ $('.go').addEventListener('click', () => {
   if (drive.active) return;
   select(null);
   preDrive = cargo.snapshot();
+  if (race?.active && (race.phase !== 'loading' || race.totalLeft() > 0)) return;
   const r = drive.start();
   if (!r.ok) { say(r.reason); return; }
+  if (race?.active) race.stopClock();
   world.build(r.route);
   crash.clear();
   rec = { frames: [], events: [], first: -1, slowmoDone: false };
@@ -593,6 +622,16 @@ function onDriveFrame(info) {
 let lastReport = null;
 function showReport(rep) {
   lastReport = rep;
+  if (race?.active) {
+    app.classList.remove('driving');
+    hud.hidden = true;
+    audio.engine(0);
+    audio.duck(false);
+    if (rep.counts.kaputt === 0 && rep.counts.rutsch === 0) { audio.fanfare(); } else if (rep.counts.kaputt) audio.ohno();
+    race.afterDrive(rep);
+    $('dialog.race-turn [data-act="replay"]').hidden = !(rec && rec.first >= 0);
+    return;
+  }
   const items = rep.items;
   app.classList.remove('driving');
   hud.hidden = true;
@@ -736,10 +775,45 @@ function frame(now) {
   }
   renderer.render(scene, camera);
 
+  race.tick(now);
   statTimer += dt;
   if (statTimer > 0.5) { statTimer = 0; if (!drive.active) updateStats(); }
   requestAnimationFrame(frame);
 }
+
+// --- Wettladen -----------------------------------------------------------------
+// LKW zurück an die Rampe und leer machen (für den nächsten Durchgang)
+function resetForRace() {
+  for (const d of document.querySelectorAll('dialog.report[open]')) d.close();
+  cargo.setRearWall(false);
+  chase = false;
+  replay = null;
+  slowmo = null;
+  rec = null;
+  crash.clear();
+  truck.park();
+  truck.doors.set(1);
+  world.hide();
+  santa.group.visible = true;
+  truck.driver.group.visible = false;
+  select(null);
+  cargo.clear();
+  preDrive = null;
+  setView('rampe', true);
+  changed();
+}
+const race = createRace({ cargo, onReset: resetForRace, say, audio, refreshTray: () => { refreshTray(); updateStats(); }, app });
+const turnDlg = $('dialog.race-turn');
+$('[data-act="race"]').addEventListener('click', () => { audio.unlock(); race.open(); });
+$('[data-act="race-cancel"]').addEventListener('click', () => $('dialog.race-setup').close());
+$('[data-act="race-begin"]').addEventListener('click', () => race.begin());
+turnDlg.querySelector('[data-act="next"]').addEventListener('click', () => race.next());
+turnDlg.querySelector('[data-act="replay"]').addEventListener('click', () => { turnDlg.close(); startReplay(() => turnDlg.showModal()); });
+turnDlg.addEventListener('cancel', (e) => e.preventDefault());
+$('[data-act="race-rematch"]').addEventListener('click', () => race.rematch());
+$('.race-hud').addEventListener('click', () => { if (confirm('Wettladen abbrechen?')) race.quit(); });
+$('[data-act="race-quit"]').addEventListener('click', () => race.quit());
+$('dialog.race-end').addEventListener('cancel', (e) => { e.preventDefault(); race.quit(); });
 
 // --- Start -------------------------------------------------------------------
 resize();
@@ -757,10 +831,12 @@ if (!seen) helpDlg.showModal();
 else setTimeout(() => say('Ho ho ho, da bist du ja, mein Wichtel! Hilfst du mir beim Beladen?'), 600);
 
 // für Tests
+window.__goods = GOODS_BY_ID;
 window.__lyt = {
   cargo, drive, placement, autoPlace, randomLoad, setView,
   get driveIndex() { return lastDrive?.index ?? -1; },
   get replaying() { return !!replay; },
+  race,
   get slowmo() { return !!slowmo; },
   project: (v) => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; },
 };

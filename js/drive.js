@@ -141,7 +141,13 @@ export function createDrive(cargo, truck, hooks = {}) {
     if (groups.rutsch.length) out.push({ kind: 'warn', icon: '🛷', text: `Ins Rutschen gekommen (${groups.rutsch.length})`, sub: `${list(groups.rutsch)}. Lücken zu – oder eine Matte drunter.` });
     if (groups.tuer.length) out.push({ kind: 'warn', icon: '🚪', text: `Lehnt an der Tür (${groups.tuer.length})`, sub: `${list(groups.tuer)}. Beim Aufmachen fällt’s raus!` });
     if (cargo.pallets.length && !out.length) out.push({ kind: 'good', icon: '⭐', text: 'Alles an seinem Platz', sub: 'Nichts verrutscht, nichts kaputt. Die Kinder werden sich freuen!' });
-    return { items: out, ok, total: cargo.pallets.length };
+    // Zählwerte für das Wettladen (Strafsekunden)
+    const counts = {
+      kaputt: cargo.pallets.length - ok,
+      rutsch: groups.rutsch.length,
+      tuer: groups.tuer.length,
+    };
+    return { items: out, ok, total: cargo.pallets.length, counts };
   }
 
   return { start, tick, afterStep, get active() { return !!state; }, get route() { return route; } };
