@@ -15,6 +15,7 @@ export function createDrive(cargo, truck, hooks = {}) {
     const pre = precheck();
     if (pre.block) return { ok: false, reason: pre.block };
     route = buildRoute();
+    cargo.unfreeze(); // ab jetzt echte Physik
     const start = new Map();
     for (const p of cargo.pallets) {
       const tr = p.body.translation();
@@ -29,8 +30,14 @@ export function createDrive(cargo, truck, hooks = {}) {
     const incidents = [];
     const crushed = [];
     const ps = cargo.pallets;
+    // Tür: kleine Überstände schiebt das Spiel selbst zurecht, gemeldet wird nur, was wirklich draußen ist
     for (const p of ps) {
-      if (cargo.box(p).maxZ > TRUCK.L / 2 + 0.02) return { block: 'Halt, die Tür geht nicht zu – da ragt eine Palette raus!' };
+      const over = cargo.maxZ(p) - TRUCK.L / 2;
+      if (over > 0.3) return { block: `Halt, die Tür geht nicht zu – ${p.good.short} steht noch draußen! Ganz reinziehen oder zurück in die Leiste.` };
+      if (over > -0.01) {
+        const t = p.body.translation();
+        p.body.setTranslation({ x: t.x, y: t.y, z: t.z - over - 0.02 }, true);
+      }
     }
     const onTop = (p) => ps.filter((q) => q !== p && restsOn(q, p));
     const loadAbove = (p, seen = new Set()) => {

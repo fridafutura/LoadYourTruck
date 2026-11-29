@@ -219,22 +219,34 @@ function footprint(x, z, rot) {
 }
 
 // Wohin käme Palette p (oder Ware good), wenn man sie bei x/z loslässt?
+const DOOR_GAP = 0.03; // Abstand zur Tür, damit sie sicher zugeht
 function placement(good, x, z, rot, exclude) {
   const { W, L, H } = TRUCK;
   let f = footprint(x, z, rot);
   if (f.minZ > L / 2 - 0.15 || Math.abs(x) > W / 2 + 0.9) return { out: true, x, z, y: 0, f };
   x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
-  z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz);
+  z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz - DOOR_GAP);
   f = footprint(x, z, rot);
   const others = cargo.pallets.filter((q) => q !== exclude).map((q) => ({ q, b: cargo.box(q) }));
 
   // Auflagehöhe: höchste Palette, die deutlich unter dem Grundriss liegt
-  let y = 0;
+  let y = 0, base = null;
   const area = 4 * f.hx * f.hz;
   for (const { b } of others) {
     const ox = Math.min(f.maxX, b.maxX) - Math.max(f.minX, b.minX);
     const oz = Math.min(f.maxZ, b.maxZ) - Math.max(f.minZ, b.minZ);
-    if (ox > 0 && oz > 0 && ox * oz > 0.25 * area) y = Math.max(y, b.top);
+    if (ox > 0 && oz > 0 && ox * oz > 0.25 * area && b.top > y) { y = b.top; base = b; }
+  }
+  // Stapeln: mittig auf die Palette darunter einrasten, damit nichts schief überhängt
+  if (base) {
+    x = (base.minX + base.maxX) / 2;
+    z = (base.minZ + base.maxZ) / 2;
+    f = footprint(x, z, rot);
+    const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
+    const blocked = level.some((b) => overlap(f, b));
+    const tooHigh = y + PALLET.h + good.h > H + 0.001;
+    const reason = blocked ? 'Da ist kein Platz.' : tooHigh ? `Zu hoch – innen sind nur ${String(H).replace('.', ',')} m Platz.` : null;
+    return { out: false, valid: !reason, reason, x, z, y, f };
   }
   const level = others.filter(({ b }) => Math.abs(b.bottom - y) < 0.15).map(({ b }) => b);
 
@@ -268,7 +280,7 @@ function placement(good, x, z, rot, exclude) {
       if (px < pz) x += (x < (b.minX + b.maxX) / 2 ? -px : px);
       else z += (z < (b.minZ + b.maxZ) / 2 ? -pz : pz);
       x = THREE.MathUtils.clamp(x, -W / 2 + f.hx, W / 2 - f.hx);
-      z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz);
+      z = THREE.MathUtils.clamp(z, -L / 2 + f.hz, L / 2 - f.hz - DOOR_GAP);
       f = footprint(x, z, rot);
       moved = true;
     }
@@ -296,7 +308,7 @@ function autoPlace(goodId) {
   if (race?.active && !race.allow(goodId)) return toast(race.phase === 'loading' ? 'Davon ist nichts mehr übrig.' : 'Gleich geht’s los …');
   const s = freeSlot();
   if (!s) return toast('Kein freier Bodenplatz mehr – zum Stapeln auf eine Palette ziehen.');
-  const p = cargo.add(goodId, { x: s.x, y: 0.15, z: s.z, rot: 0 });
+  const p = cargo.add(goodId, { x: s.x, y: 0, z: s.z, rot: 0 });
   setTimeout(() => audio.thud(p.good.mass), 250);
   select(p);
   changed();
@@ -356,7 +368,7 @@ function endDrag() {
     if (isNew) cargo.remove(p);
     else cargo.dropAt(p, from, rot);
   } else {
-    cargo.dropAt(p, { x: place.x, y: place.y + 0.01, z: place.z }, rot);
+    cargo.dropAt(p, { x: place.x, y: place.y + 0.002, z: place.z }, rot);
     setTimeout(() => audio.thud(p.good.mass), 120);
     praise();
     select(p);
@@ -442,7 +454,7 @@ selbar.addEventListener('click', (e) => {
     const f = footprint(0, 0, rot);
     const pl = placement(p.good, b.minX + f.hx, b.minZ + f.hz, rot, p);
     if (!pl.valid) return toast('Zum Drehen ist hier kein Platz.');
-    cargo.dropAt(p, { x: pl.x, y: pl.y + 0.01, z: pl.z }, rot);
+    cargo.dropAt(p, { x: pl.x, y: pl.y + 0.002, z: pl.z }, rot);
   }
   select(p);
   changed();
@@ -488,7 +500,7 @@ function randomLoad() {
       const light = GOODS.filter((o) => g.h + o.h + 2 * PALLET.h <= TRUCK.H);
       if (light.length) {
         const top = light[Math.floor(Math.random() * light.length)];
-        cargo.add(top.id, { x: s.x, y: PALLET.h + g.h + 0.02, z: s.z + jitter, rot: 0 });
+        cargo.add(top.id, { x: s.x, y: PALLET.h + g.h + 0.002, z: s.z + jitter, rot: 0 });
       }
     }
   }

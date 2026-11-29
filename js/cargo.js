@@ -60,10 +60,13 @@ export async function createCargo(scene) {
     return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rot * Math.PI / 2);
   }
 
-  function add(goodId, { x = 0, y = 0, z = 0, rot = 0, matte = false, strap = false, kinematic = false } = {}) {
+  // Beim Laden sind alle Paletten „eingefroren“ (kinematisch): Sie stehen genau da, wo sie
+  // abgestellt wurden, und schubsen sich nicht gegenseitig um. Erst unfreeze() beim Losfahren
+  // macht sie zu echten Physikkörpern – gepurzelt wird nur während der Fahrt.
+  function add(goodId, { x = 0, y = 0, z = 0, rot = 0, matte = false, strap = false } = {}) {
     const good = GOODS_BY_ID[goodId];
     const q = quatFor(rot);
-    const desc = (kinematic ? RAPIER.RigidBodyDesc.kinematicPositionBased() : RAPIER.RigidBodyDesc.dynamic())
+    const desc = RAPIER.RigidBodyDesc.kinematicPositionBased()
       .setTranslation(x, y, z)
       .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
       .setCanSleep(true);
@@ -136,11 +139,33 @@ export async function createCargo(scene) {
   function dropAt(p, pos, rot) {
     const q = quatFor(rot);
     p.rot = rot;
-    p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+    p.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true);
     p.body.setTranslation(pos, true);
     p.body.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true);
     p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
+
+  function unfreeze() {
+    for (const p of pallets) {
+      p.body.setBodyType(RAPIER.RigidBodyType.Dynamic, true);
+      p.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+      p.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      p.body.wakeUp();
+    }
+  }
+
+  // tatsächliche Ausdehnung nach hinten (Richtung Tür), aus den echten Ecken
+  function maxZ(p) {
+    const tr = p.body.translation(), r = p.body.rotation();
+    const q = new THREE.Quaternion(r.x, r.y, r.z, r.w);
+    const v = new THREE.Vector3();
+    let m = -Infinity;
+    for (const x of [-PALLET.w / 2, PALLET.w / 2]) for (const y of [0, PALLET.h + p.good.h]) for (const z of [-PALLET.l / 2, PALLET.l / 2]) {
+      v.set(x, y, z).applyQuaternion(q);
+      m = Math.max(m, tr.z + v.z);
+    }
+    return m;
   }
 
   function setRearWall(on) {
@@ -184,13 +209,13 @@ export async function createCargo(scene) {
     clear();
     for (const s of list) {
       if (!GOODS_BY_ID[s.good]) continue;
-      add(s.good, { x: s.x, y: s.y + 0.002, z: s.z, rot: s.rot, matte: s.matte, strap: s.strap });
+      add(s.good, { x: s.x, y: Math.max(0, s.y), z: s.z, rot: s.rot, matte: s.matte, strap: s.strap });
     }
   }
 
   return {
     world, pallets, add, remove, clear, setMatte, setStrap, rotOf, box, upness,
-    makeKinematic, moveKinematic, dropAt, setRearWall, setGravity, step, snapshot, restore,
+    makeKinematic, moveKinematic, dropAt, unfreeze, maxZ, setRearWall, setGravity, step, snapshot, restore,
     byId: (id) => pallets.find((p) => p.id === id),
     syncAll: () => pallets.forEach(syncOne),
   };

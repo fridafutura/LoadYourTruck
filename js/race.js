@@ -6,36 +6,34 @@ import { GOODS_BY_ID } from './goods.js';
 export const PENALTY = { kaputt: 15, rutsch: 3, tuer: 3 }; // Sekunden
 const PAYLOAD = 9000;
 
-// Auftrag: 18 Paletten für den Boden plus 2–3, die man stapeln muss.
-// Wird so gebaut, dass es immer eine gültige Lösung gibt.
+// Auftrag: 10 Paletten – schnell geladen, aber mit Zerbrechlichem und einem Stapel-Paar,
+// das man stapeln kann (nicht muss: es ist genug Bodenplatz).
+const ORDER_SIZE = 10;
 function makeOrder() {
-  const floorPool = ['geschenke', 'kugeln', 'tannen', 'salz', 'lebkuchen', 'gluehwein', 'lichter', 'schlitten', 'kerzen', 'heu'];
+  const pool = ['geschenke', 'kugeln', 'tannen', 'salz', 'lebkuchen', 'gluehwein', 'lichter', 'schlitten', 'kerzen', 'heu'];
   const weights = { geschenke: 3, kugeln: 2, tannen: 2, salz: 1.2, lebkuchen: 2, gluehwein: 1.5, lichter: 2, schlitten: 2, kerzen: 2, heu: 1.5 };
   const pick = () => {
-    const sum = floorPool.reduce((a, g) => a + weights[g], 0);
+    const sum = pool.reduce((a, g) => a + weights[g], 0);
     let r = Math.random() * sum;
-    for (const g of floorPool) { r -= weights[g]; if (r <= 0) return g; }
-    return floorPool[0];
+    for (const g of pool) { r -= weights[g]; if (r <= 0) return g; }
+    return pool[0];
   };
-  // Stapel, die sicher gehen: [unten, oben]
   const stacks = [['salz', 'schlitten'], ['heu', 'schlitten'], ['heu', 'heu'], ['kerzen', 'schlitten'], ['gluehwein', 'schlitten'], ['salz', 'salz']];
   for (let tries = 0; tries < 200; tries++) {
-    const nStacks = 2 + Math.floor(Math.random() * 2);
-    const chosen = [...stacks].sort(() => Math.random() - 0.5).slice(0, nStacks);
-    const list = [];
-    for (const [base, top] of chosen) list.push(base, top);
-    while (list.length < 18 + nStacks) list.push(pick());
+    const chosen = [stacks[Math.floor(Math.random() * stacks.length)]];
+    const list = [...chosen[0]];
+    while (list.length < ORDER_SIZE) list.push(pick());
     const mass = list.reduce((a, g) => a + GOODS_BY_ID[g].mass, 0);
     if (mass > PAYLOAD) continue;
     // mindestens etwas Zerbrechliches, damit Sorgfalt zählt
     if (!list.includes('kugeln') && !list.includes('gluehwein')) continue;
     const order = {};
     for (const g of list) order[g] = (order[g] || 0) + 1;
-    // die geplanten Stapel (nur für Tests/Hilfe, nicht angezeigt)
+    // das mögliche Stapel-Paar (nur für Tests, nicht angezeigt)
     Object.defineProperty(order, 'stacks', { value: chosen, enumerable: false });
     return order;
   }
-  return { geschenke: 6, lebkuchen: 4, kugeln: 2, lichter: 4, schlitten: 3, heu: 2 };
+  return { geschenke: 3, lebkuchen: 2, kugeln: 2, lichter: 2, schlitten: 1 };
 }
 
 const fmtTime = (s) => {

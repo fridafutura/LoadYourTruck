@@ -203,6 +203,30 @@ if (mode === 'race') {
   await page.screenshot({ path: `${OUT}/r9-sieger.png` });
   console.log(await page.locator('dialog.race-end').innerText());
 }
+if (mode === 'regress') {
+  // 1) Palette bündig bzw. 2 cm über der Türkante: Fahrt muss trotzdem starten
+  // 2) Stapeln (auch leicht versetzt) darf beim Laden nichts verschieben
+  const L = 7.3;
+  await page.evaluate((L) => {
+    const C = window.__lyt.cargo;
+    C.restore([
+      { good: 'salz', x: -0.8, y: 0, z: L / 2 - 0.6, rot: 0 },
+      { good: 'heu', x: 0.8, y: 0, z: L / 2 - 0.58, rot: 0 },
+      { good: 'heu', x: 0, y: 0, z: -3.05, rot: 0 },
+    ]);
+    // versetzt aufgesetzt: placement zentriert auf die Unterlage
+    const pl = window.__lyt.placement(window.__goods.schlitten, 0.25, -2.9, 0, null);
+    C.add('schlitten', { x: pl.x, y: pl.y + 0.002, z: pl.z, rot: 0 });
+  }, L);
+  const before = await page.evaluate(() => window.__lyt.cargo.snapshot());
+  await page.waitForTimeout(2500);
+  const after = await page.evaluate(() => window.__lyt.cargo.snapshot());
+  const moved = before.map((b, i) => Math.hypot(b.x - after[i].x, b.y - after[i].y, b.z - after[i].z));
+  console.log('Stapel mittig:', JSON.stringify(after[3]), 'max Bewegung beim Laden:', Math.max(...moved).toFixed(4));
+  await page.click('.go');
+  await page.waitForTimeout(1500);
+  console.log('Fahrt gestartet:', await page.evaluate(() => window.__lyt.drive.active), 'Toast:', await page.locator('.toast').innerText());
+}
 if (mode === 'eval') {
   // Szenario per Skript: argv[3] = JSON-Liste
   const list = JSON.parse(process.argv[3]);

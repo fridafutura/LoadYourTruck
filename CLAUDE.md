@@ -9,8 +9,8 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - **Standard = Sandkasten:** keine Punkte, keine Level, kein Countdown, kein Zeitdruck, freies Beladen ohne
   Pflichtware. Der Bericht ist freundlich. (entschieden 11/2026)
 - **Zusatzmodus „Wettladen“** (`js/race.js`, entschieden 11/2026, Idee der Tochter der Auftraggeberin):
-  zu zweit abwechselnd am selben Handy, beide laden denselben Auftrag (18 Bodenpaletten + 2–3 zum Stapeln,
-  immer lösbar). Wertung = Ladezeit + Strafsekunden (kaputt +15 s, gerutscht/an der Tür +3 s).
+  zu zweit abwechselnd am selben Handy, beide laden denselben Auftrag (10 Paletten, darunter Zerbrechliches,
+  entschieden 11/2026: kurz statt voll). Wertung = Ladezeit + Strafsekunden (kaputt +15 s, gerutscht/an der Tür +3 s).
   Countdown und Stoppuhr gibt es nur hier.
 - **Spielerisch statt Physikkurs:** Matte und Gurte sind Werkzeuge, aber **keine** Physik-Erklärungen in der
   Oberfläche (keine Reibwerte, g-Kräfte, Schwerpunkt, Normen). Tipps kurz und augenzwinkernd (entschieden 11/2026).
@@ -23,6 +23,8 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
   heller Wintertag, Kenney-Farbwelt (Lavendelweiß, Violettgrau, Rot #e04f3f, Grün #3f8f6a, Gelb #f7c04a), Schrift Fredoka.
   Eigene Modelle (Weihnachtsmann, Laderaum, manche Waren) im selben Stil: kräftige Farben, grob facettiert.
   Verworfen: Aquarell/Bilderbuch und Retro-Werbung mit Glühen/Filmkorn.
+- **Purzeln nur beim Fahren:** Beim Laden sind Paletten eingefroren (kinematisch), nichts kippt oder schubst.
+  Stapel rasten mittig ein, 3 cm Abstand zur Tür. Erst `cargo.unfreeze()` beim Losfahren schaltet die Physik scharf.
 - **Crash-Show:** Kaputtes sieht man – Scherben, Spritzer, Staub, „PENG“, fliegende Geschenke (`js/crash.js`).
   Beim ersten Knall Zeitlupe mit Schnitt auf die Unfallstelle, nach der Fahrt Wiederholung, dann kurzer Bericht.
   Fahrten werden aufgezeichnet; Effekte deterministisch (Seed), damit die Wiederholung identisch ist.
