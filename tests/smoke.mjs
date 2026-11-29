@@ -132,6 +132,31 @@ if (mode === 'looks') {
   await page.screenshot({ path: `${OUT}/l4-bericht.png` });
   console.log(await page.locator('.incidents').innerText());
 }
+if (mode === 'crash') {
+  // Kugeln an der Stirnwand, dahinter Salz mit Lücke; Glühwein und Geschenke mit Abstand zur Wand
+  const list = [
+    { good: 'kugeln', x: -0.8, y: 0, z: -3.05, rot: 0 },
+    { good: 'salz', x: -0.8, y: 0, z: -1.4, rot: 0 },
+    { good: 'gluehwein', x: 0, y: 0, z: -2.55, rot: 0 },
+    { good: 'geschenke', x: 0.8, y: 0, z: -2.5, rot: 0 },
+    { good: 'tannen', x: 0.8, y: 0, z: -0.3, rot: 0 },
+  ];
+  await page.evaluate((l) => window.__lyt.cargo.restore(l), list);
+  await page.waitForTimeout(1500);
+  await page.click('.go');
+  await page.waitForFunction(() => window.__lyt.slowmo, null, { timeout: 180000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/c1-zeitlupe.png` });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${OUT}/c2-zeitlupe-spaeter.png` });
+  await page.waitForFunction(() => window.__lyt.replaying, null, { timeout: 180000 });
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path: `${OUT}/c3-wiederholung.png` });
+  await page.waitForSelector('dialog.report[open]', { timeout: 240000 });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/c4-bericht.png` });
+  console.log(await page.locator('.incidents').innerText());
+}
 if (mode === 'eval') {
   // Szenario per Skript: argv[3] = JSON-Liste
   const list = JSON.parse(process.argv[3]);

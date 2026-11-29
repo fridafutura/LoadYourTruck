@@ -5,6 +5,7 @@ import { createCargo } from './cargo.js';
 import { createDrive, PAYLOAD, fmt } from './drive.js';
 import { audio } from './audio.js';
 import { loadModels } from './assets.js';
+import { createCrash } from './crash.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app');
@@ -15,14 +16,129 @@ const DT = 1 / 60;
 await loadModels((f) => { $('.loading-word').textContent = `LKW wird bereitgestellt … ${Math.round(f * 100)} %`; });
 const { renderer, scene, camera, snow, truck, santa, world, followSun } = createScene(canvas);
 const cargo = await createCargo(truck.root);
+const crash = createCrash(truck.root);
 const drive = createDrive(cargo, truck, {
   onPhase(ph) {
     if (ph.sfx === 'go') audio.sleigh();
     if (ph.sfx === 'brake') audio.brake();
   },
-  onBreak() { audio.glass(); },
-  onBump() { audio.bump(); },
+  onBreak(p) { audio.glass(); crashEvent('burst', p); },
+  onBump(p) { audio.bump(); crashEvent('bump', p); },
+  onTip(p) { crashEvent('tip', p); },
 });
+
+// --- Crash-Show: Aufzeichnung, Zeitlupe, Wiederholung --------------------------
+// Jede Fahrt wird Schritt für Schritt aufgezeichnet (LKW-Lage, Paletten, Ereignisse),
+// damit die Wiederholung exakt dasselbe zeigt.
+let rec = null;
+let stepNow = 0;
+let slowmo = null; // { steps: verbleibende Physikschritte, focus: palletId }
+let cut = false;    // Kamera springt (Filmschnitt) statt zu schwenken
+let timeScale = 1;
+function poseOf(p) {
+  const t = p.body.translation(), v = p.body.linvel();
+  return { x: t.x, y: t.y, z: t.z, vx: v.x, vy: v.y, vz: v.z };
+}
+function crashEvent(kind, p) {
+  if (!rec) return;
+  const seed = 1013 + rec.events.length * 7919;
+  const pose = poseOf(p);
+  crash[kind](p, seed, pose);
+  rec.events.push({ step: stepNow, kind, id: p.id, seed, pose });
+  // beim ersten richtigen Knall: Zeitlupe und Kamera auf die Unfallstelle
+  if (kind !== 'tip' && !rec.slowmoDone) {
+    rec.slowmoDone = true;
+    rec.first = stepNow;
+    slowmo = { steps: 55, focus: p.id };
+    cut = true;
+    say(kind === 'burst' ? 'Oh nein!' : 'Hoppla!');
+  }
+}
+function recordFrame(info) {
+  const ps = cargo.pallets;
+  const a = new Float32Array(ps.length * 7);
+  ps.forEach((p, i) => {
+    const t = p.body.translation(), r = p.body.rotation();
+    a.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7);
+  });
+  rec.frames.push({ x: info.sample.x, z: info.sample.z, th: info.sample.th, ax: info.sample.ax, az: info.sample.az, ids: ps.map((p) => p.id), a });
+}
+// Kamera dicht an der Unfallstelle, schräg von der Seite (Wände sind durchsichtig)
+function focusPose(id, frame) {
+  let x = 0, y = 0, z = 0;
+  if (frame) {
+    const i = frame.ids.indexOf(id);
+    if (i >= 0) { x = frame.a[i * 7]; y = frame.a[i * 7 + 1]; z = frame.a[i * 7 + 2]; }
+  } else {
+    const p = cargo.byId(id);
+    if (p) ({ x, y, z } = p.body.translation());
+  }
+  truck.root.updateMatrixWorld();
+  const target = new THREE.Vector3(x, y + 0.9, z).applyMatrix4(truck.root.matrixWorld);
+  const pos = new THREE.Vector3(x - 4.2, y + 3.6, z + 2.2).applyMatrix4(truck.root.matrixWorld);
+  return { pos, target };
+}
+
+// Wiederholung in Zeitlupe, aus einem zweiten Blickwinkel
+let replay = null;
+function startReplay(after) {
+  if (!rec || rec.first < 0) { after(); return; }
+  if (reportDlg.open) reportDlg.close();
+  const start = Math.max(0, rec.first - 50);
+  const end = Math.min(rec.frames.length - 1, rec.first + 170);
+  crash.clear();
+  // Ereignisse vor dem Ausschnitt gleich zu Beginn auslösen
+  for (const ev of rec.events) if (ev.step < start) fireRecorded(ev);
+  // Brennpunkt: der erste Bruch, sonst der erste Knall
+  const hero = rec.events.find((e) => e.kind === 'burst' && e.step >= start) || rec.events.find((e) => e.step === rec.first);
+  replay = { i: start, end, acc: 0, after, focus: hero?.id };
+  cut = true;
+  hud.hidden = false;
+  hud.querySelector('.phase').textContent = '🔁 Nochmal in Zeitlupe';
+  hud.querySelector('.speed').textContent = 'Tippen zum Überspringen';
+  app.classList.add('driving');
+}
+function fireRecorded(ev) {
+  const p = cargo.byId(ev.id);
+  if (p) crash[ev.kind](p, ev.seed, ev.pose);
+}
+function applyFrame(f) {
+  truck.root.position.set(f.x, 0, f.z);
+  truck.root.rotation.y = f.th;
+  f.ids.forEach((id, i) => {
+    const p = cargo.byId(id);
+    if (!p) return;
+    p.mesh.position.set(f.a[i * 7], f.a[i * 7 + 1], f.a[i * 7 + 2]);
+    p.mesh.quaternion.set(f.a[i * 7 + 3], f.a[i * 7 + 4], f.a[i * 7 + 5], f.a[i * 7 + 6]);
+  });
+}
+function replayStep(dt) {
+  replay.acc += dt * 0.35;
+  while (replay.acc >= DT && replay.i <= replay.end) {
+    const f = rec.frames[replay.i];
+    applyFrame(f);
+    for (const ev of rec.events) if (ev.step === replay.i) fireRecorded(ev);
+    crash.step(DT, f.ax, f.az);
+    replay.i++;
+    replay.acc -= DT;
+  }
+  if (replay.i > replay.end) finishReplay();
+}
+function finishReplay() {
+  if (!replay) return;
+  // auf den Endstand der Fahrt springen
+  const last = rec.frames[rec.frames.length - 1];
+  applyFrame(last);
+  for (const ev of rec.events) if (ev.step > replay.end) fireRecorded(ev);
+  for (let k = 0; k < 240; k++) crash.step(DT, 0, 0); // alles zur Ruhe kommen lassen
+  cargo.syncAll();
+  const after = replay.after;
+  replay = null;
+  hud.hidden = true;
+  app.classList.remove('driving');
+  after();
+}
+canvas.addEventListener('pointerdown', () => { if (replay) finishReplay(); });
 
 // Einstellungen (nur Komfort, darf fehlen)
 const pref = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
@@ -422,6 +538,12 @@ $('.go').addEventListener('click', () => {
   const r = drive.start();
   if (!r.ok) { say(r.reason); return; }
   world.build(r.route);
+  crash.clear();
+  rec = { frames: [], events: [], first: -1, slowmoDone: false };
+  stepNow = 0;
+  // was schon vor der Fahrt plattgedrückt ist, sieht man sofort
+  for (const id of r.crushed) { const p = cargo.byId(id); if (p) crashEvent('squash', p); }
+  if (rec.events.length) { rec.first = -1; rec.slowmoDone = false; slowmo = null; }
   // der Weihnachtsmann steigt ein
   santa.group.visible = false;
   truck.driver.group.visible = true;
@@ -436,6 +558,18 @@ $('.go').addEventListener('click', () => {
 // Verfolgerkamera: hinter dem LKW, zum Rentier hin nach vorn schwenken
 let chase = false;
 let lastDrive = null;
+// Wiederholung: tief von der anderen Seite, langsam um die Stelle schwenkend
+function replayPose(id) {
+  const f = rec.frames[Math.min(replay.i, rec.frames.length - 1)];
+  const i = f.ids.indexOf(id);
+  const x = i >= 0 ? f.a[i * 7] : 0, y = i >= 0 ? f.a[i * 7 + 1] : 0, z = i >= 0 ? f.a[i * 7 + 2] : 0;
+  const k = (replay.i - (rec.first - 50)) / 220;
+  truck.root.updateMatrixWorld();
+  const target = new THREE.Vector3(x, y + 0.8, z).applyMatrix4(truck.root.matrixWorld);
+  // von oben über die Stirnwand: dort verdeckt keine Nachbarpalette den Blick
+  const pos = new THREE.Vector3(x * 0.4 + 1.2 - k * 2.4, y + 7.6 - k * 0.8, z - 3.0 + k * 0.6).applyMatrix4(truck.root.matrixWorld);
+  return { pos, target };
+}
 function chasePose(info) {
   const front = info.segIndex >= 6; // Rentier & Stillstand: von vorn
   const off = front ? new THREE.Vector3(-6.5, 3.4, -17.5) : new THREE.Vector3(0.0, 11.5, 10.5);
@@ -456,7 +590,9 @@ function onDriveFrame(info) {
   world.reindeer(i < i0 ? 0 : (i - i0) / (i1 - i0), performance.now() / 1000);
 }
 
+let lastReport = null;
 function showReport(rep) {
+  lastReport = rep;
   const items = rep.items;
   app.classList.remove('driving');
   hud.hidden = true;
@@ -468,6 +604,7 @@ function showReport(rep) {
   if (!bad && !warn) { audio.fanfare(); santa.cheer(); } else if (bad) audio.ohno();
   $('.report .summary').textContent = rep.total ? `${rep.ok} von ${rep.total} Paletten heil angekommen.` : '';
   $('.report .incidents').innerHTML = items.map((i) => `<li class="${i.kind}"><span class="ic">${i.icon}</span><span>${i.text}${i.sub ? `<small>${i.sub}</small>` : ''}</span></li>`).join('');
+  reportDlg.querySelector('[data-act="replay"]').hidden = !(rec && rec.first >= 0);
   reportDlg.showModal();
 }
 
@@ -481,6 +618,9 @@ function backToRamp() {
   world.hide();
   santa.group.visible = true;
   truck.driver.group.visible = false;
+  crash.clear();
+  rec = null;
+  slowmo = null;
   if (preDrive) cargo.restore(preDrive);
   preDrive = null;
   setView(viewBeforeDrive, true);
@@ -488,6 +628,7 @@ function backToRamp() {
 }
 reportDlg.addEventListener('cancel', (e) => { e.preventDefault(); backToRamp(); });
 reportDlg.querySelector('[data-act="back"]').addEventListener('click', backToRamp);
+reportDlg.querySelector('[data-act="replay"]').addEventListener('click', () => startReplay(() => showReport(lastReport)));
 
 // --- Foto --------------------------------------------------------------------
 const photoDlg = $('dialog.photo');
@@ -540,19 +681,30 @@ let statTimer = 0;
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  acc += dt;
+  // Zeitlupe weich ein- und ausblenden
+  const want = slowmo ? 0.22 : 1;
+  timeScale += (want - timeScale) * Math.min(1, dt * 8);
+  if (replay) replayStep(dt);
+  else acc += dt * timeScale;
   let steps = 0;
-  while (acc >= DT && steps < 4) {
+  while (!replay && acc >= DT && steps < 4) {
     if (drive.active) {
       const info = drive.tick(DT);
-      if (info?.done) { cargo.step(); showReport(info.report); truck.driver.cheer?.(); }
-      else {
-        if (info) onDriveFrame(info);
+      if (info?.done) {
+        cargo.step();
+        const report = info.report;
+        // erst die Wiederholung, dann der Bericht
+        startReplay(() => showReport(report));
+      } else {
+        if (info) { stepNow = info.step; onDriveFrame(info); }
         cargo.step();
         drive.afterStep();
+        if (info && rec) { crash.step(DT, info.sample.ax, info.sample.az); recordFrame(info); }
+        if (slowmo && --slowmo.steps <= 0) slowmo = null;
       }
     } else {
       cargo.step();
+      crash.step(DT, 0, 0);
     }
     acc -= DT;
     steps++;
@@ -560,9 +712,13 @@ function frame(now) {
   if (steps === 4) acc = 0;
 
   // Kamera weich nachführen
-  const g = chase && lastDrive ? chasePose(lastDrive) : goal;
+  const focusId = replay ? replay.focus : slowmo?.focus;
+  const g = focusId != null
+    ? (replay ? replayPose(focusId) : focusPose(focusId))
+    : chase && lastDrive ? chasePose(lastDrive) : goal;
+  if (g && cut) { camPos.copy(g.pos); camTarget.copy(g.target); cut = false; }
   if (g) {
-    const k = 1 - Math.pow(chase ? 0.08 : 0.001, dt);
+    const k = 1 - Math.pow(focusId != null ? 0.05 : chase ? 0.08 : 0.001, dt);
     camPos.lerp(g.pos, k);
     camTarget.lerp(g.target, k);
   }
@@ -604,5 +760,7 @@ else setTimeout(() => say('Ho ho ho, da bist du ja, mein Wichtel! Hilfst du mir 
 window.__lyt = {
   cargo, drive, placement, autoPlace, randomLoad, setView,
   get driveIndex() { return lastDrive?.index ?? -1; },
+  get replaying() { return !!replay; },
+  get slowmo() { return !!slowmo; },
   project: (v) => { const p = v.clone().project(camera); return { x: (p.x + 1) / 2 * window.innerWidth, y: (1 - p.y) / 2 * window.innerHeight }; },
 };

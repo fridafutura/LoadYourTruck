@@ -60,7 +60,9 @@ const LOOKS = {
     for (let k = 0; k < ny; k++) for (const it of grid(nx, nz, (x, z) => ({ x, z }))) {
       list.push({ p: [it.x + rnd(-0.01, 0.01), Y0 + 0.05 + r + k * step + (k % 2) * 0.01, it.z + rnd(-0.01, 0.01)], c: pick(cols) });
     }
-    grp.add(inst(new THREE.SphereGeometry(r, 12, 9), new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.6 }), list));
+    const balls = inst(new THREE.SphereGeometry(r, 12, 9), new THREE.MeshStandardMaterial({ roughness: 0.15, metalness: 0.6 }), list);
+    balls.userData.breakable = true; // verschwindet beim Bruch (crash.js)
+    grp.add(balls);
     // Gitterwände
     const mesh = canvasTex(128, 128, (c, w, h) => {
       c.clearRect(0, 0, w, h);
@@ -146,8 +148,10 @@ const LOOKS = {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) {
       necks.push({ p: [-W / 2 + (i + 0.5) * W / 4, topY + 0.06, -L / 2 + (j + 0.5) * L / 6] });
     }
-    grp.add(inst(new THREE.CylinderGeometry(0.025, 0.045, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#4a0f2a', roughness: 0.1, metalness: 0.3 }), necks));
-    grp.add(inst(new THREE.CylinderGeometry(0.027, 0.027, 0.03, 8), new THREE.MeshStandardMaterial({ color: '#d4a62a', metalness: 0.8 }), necks.map((n) => ({ p: [n.p[0], n.p[1] + 0.08, n.p[2]] })), false));
+    const neckMesh = inst(new THREE.CylinderGeometry(0.025, 0.045, 0.14, 8), new THREE.MeshStandardMaterial({ color: '#4a0f2a', roughness: 0.1, metalness: 0.3 }), necks);
+    const capMesh = inst(new THREE.CylinderGeometry(0.027, 0.027, 0.03, 8), new THREE.MeshStandardMaterial({ color: '#d4a62a', metalness: 0.8 }), necks.map((n) => ({ p: [n.p[0], n.p[1] + 0.08, n.p[2]] })), false);
+    neckMesh.userData.breakable = capMesh.userData.breakable = true;
+    grp.add(neckMesh, capMesh);
   },
 
   // Kartons mit leuchtenden Probe-Lichtern

@@ -192,5 +192,6 @@ export async function createCargo(scene) {
     world, pallets, add, remove, clear, setMatte, setStrap, rotOf, box, upness,
     makeKinematic, moveKinematic, dropAt, setRearWall, setGravity, step, snapshot, restore,
     byId: (id) => pallets.find((p) => p.id === id),
+    syncAll: () => pallets.forEach(syncOne),
   };
 }

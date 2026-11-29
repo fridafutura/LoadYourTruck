@@ -19,6 +19,9 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
   heller Wintertag, Kenney-Farbwelt (Lavendelweiß, Violettgrau, Rot #e04f3f, Grün #3f8f6a, Gelb #f7c04a), Schrift Fredoka.
   Eigene Modelle (Weihnachtsmann, Laderaum, manche Waren) im selben Stil: kräftige Farben, grob facettiert.
   Verworfen: Aquarell/Bilderbuch und Retro-Werbung mit Glühen/Filmkorn.
+- **Crash-Show:** Kaputtes sieht man – Scherben, Spritzer, Staub, „PENG“, fliegende Geschenke (`js/crash.js`).
+  Beim ersten Knall Zeitlupe mit Schnitt auf die Unfallstelle, nach der Fahrt Wiederholung, dann kurzer Bericht.
+  Fahrten werden aufgezeichnet; Effekte deterministisch (Seed), damit die Wiederholung identisch ist.
 - **Waren:** nur winter- oder weihnachtsbezogen, jede mit eigener 3D-Optik (`js/looks.js`), sichtbar unterscheidbar.
 - **Musik/Töne:** nur gemeinfreie Melodien, live per WebAudio erzeugt (`js/audio.js`). Keine Aufnahmen, keine aktuellen Songs.
 - **Vorbild stulle.app:** nur das Prinzip (Sandkasten mit Physik, Foto). Keinen Look, keine Texte, keine Assets übernehmen.
@@ -33,7 +36,7 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 - Three.js 0.170 und Rapier 0.14 per Import-Map von jsDelivr (feste Versionen).
 - `js/goods.js` Katalog · `js/looks.js` Optik der Waren · `js/truck.js` LKW (Laderaum, Fahrerhaus, Räder) ·
   `js/santa.js` Weihnachtsmann & Rentier · `js/world.js` Landschaft · `js/route.js` Fahrstrecke ·
-  `js/scene.js` Szene/Licht/Kamera · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
+  `js/scene.js` Szene/Licht/Kamera · `js/crash.js` Bruch-Effekte · `js/cargo.js` Physik · `js/drive.js` Fahrt/Bericht · `js/audio.js` Ton ·
   `js/main.js` Bedienung.
 - Die Physik rechnet im LKW-System; alles, was mitfährt, hängt an `truck.root`. Beim Laden steht der LKW
   unbewegt an der Rampe (Welt = LKW-Koordinaten).
@@ -44,6 +47,6 @@ ob alles heil angekommen ist. Zielgruppe: Kolleginnen der Auftraggeberin, auf de
 ## Testen
 
 `npm install` (lokale Bibliothekskopien), dann `npm test`. Playwright liefert die Dateien per `route()` aus,
-kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks` (`looks` macht auch Bilder während der Fahrt).
+kein Webserver nötig. Einzelszenarien: `node tests/smoke.mjs basic|tools|random|looks|crash` (`looks` macht auch Bilder während der Fahrt).
 Software-Rendering im Testbrowser ist langsam (~4 fps); Fahrten dauern dort entsprechend länger.
 Vor dem Push Screenshots in `tests/out/` ansehen.

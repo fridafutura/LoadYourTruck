@@ -185,6 +185,7 @@ dialog li { margin: 6px 0; }
 dialog p { margin: 6px 0; }
 dialog .fine { color: var(--muted); font-size: 12px; }
 dialog .row { display: flex; gap: 8px; margin-top: 14px; }
+dialog .row button { white-space: nowrap; padding-left: 6px !important; padding-right: 6px !important; }
 dialog .row button, dialog form button {
   flex: 1; padding: 12px; border-radius: 14px; border: 0; background: #ebe9f4; font-weight: 600; box-shadow: var(--press);
 }

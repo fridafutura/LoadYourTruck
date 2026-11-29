@@ -20,8 +20,8 @@ export function createDrive(cargo, truck, hooks = {}) {
       const tr = p.body.translation();
       start.set(p.id, { x: tr.x, y: tr.y, z: tr.z, hist: [], maxMoved: 0 });
     }
-    state = { i: 0, seg: -1, start, incidents: pre.incidents, broken: new Set(pre.crushed), peak: new Map(), doorTouch: new Set(), bumped: new Set() };
-    return { ok: true, route };
+    state = { i: 0, seg: -1, start, incidents: pre.incidents, broken: new Set(pre.crushed), peak: new Map(), doorTouch: new Set(), bumped: new Set(), tipped: new Set() };
+    return { ok: true, route, crushed: pre.crushed };
   }
 
   // Was schon vor der Fahrt feststeht
@@ -86,7 +86,7 @@ export function createDrive(cargo, truck, hooks = {}) {
       p.body.resetForces(true);
       if (p.strap) p.body.addForce({ x: 0, y: -STRAP_FORCE, z: 0 }, true);
     }
-    return { sample: s, index: state.i - 1, seg, segIndex: s.seg, route };
+    return { sample: s, index: state.i - 1, seg, segIndex: s.seg, route, step: state.i - 1 };
   }
 
   // nach jedem Physikschritt: Stöße messen (Geschwindigkeitsänderung über 50 ms)
@@ -107,6 +107,7 @@ export function createDrive(cargo, truck, hooks = {}) {
       if (dv > (state.peak.get(p.id) || 0)) state.peak.set(p.id, dv);
       if (p.good.fragile && dv > p.good.fragile && !state.broken.has(p.id)) { state.broken.add(p.id); hooks.onBreak?.(p); }
       else if (dv > 1.2 && !state.bumped.has(p.id)) { state.bumped.add(p.id); hooks.onBump?.(p); }
+      if (!state.tipped.has(p.id) && cargo.upness(p) < 0.85) { state.tipped.add(p.id); hooks.onTip?.(p); }
       if (state.seg >= 1 && cargo.box(p).maxZ > TRUCK.L / 2 - 0.02) state.doorTouch.add(p.id);
     }
   }
